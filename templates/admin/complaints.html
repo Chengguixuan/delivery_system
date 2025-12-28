@@ -1,0 +1,464 @@
+{% extends "admin/layout.html" %}
+
+{% block title %}投诉处理{% endblock %}
+
+{% block content %}
+    <div class="admin-header">
+        <h1><i class="fas fa-exclamation-triangle"></i> 投诉处理</h1>
+        <p>处理用户投诉和纠纷仲裁</p>
+    </div>
+
+    <div class="admin-card">
+        <h3><i class="fas fa-list"></i> 待处理投诉列表</h3>
+        <p class="text-muted">以下是所有状态为"投诉中"的任务，请管理员进行仲裁。</p>
+        
+        {% if complaints %}
+            <div class="alert alert-info">
+                <i class="fas fa-info-circle"></i> 
+                <strong>处理说明：</strong>请仔细查看投诉内容和完成凭证，做出公正裁决。裁决后不可撤销。
+            </div>
+            
+            <div id="complaintsList">
+                {% for complaint in complaints %}
+                <div class="complaint-card" style="border: 1px solid #ddd; border-radius: 8px; padding: 20px; margin-bottom: 20px; background: #fff;">
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 15px;">
+                        <div>
+                            <h4 style="margin: 0; color: #2c3e50;">
+                                <i class="fas fa-tasks"></i> {{ complaint.title }}
+                            </h4>
+                            <p style="margin: 5px 0 0 0; color: #7f8c8d;">
+                                任务ID: {{ complaint.task_id }} | 报酬: ¥{{ "%.2f"|format(complaint.price) }}
+                            </p>
+                        </div>
+                        <span class="task-status status-complaint" style="font-size: 0.9em;">
+                            <i class="fas fa-exclamation-triangle"></i> 投诉中
+                        </span>
+                    </div>
+                    
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; margin-bottom: 20px;">
+                        <!-- 用户信息 -->
+                        <div class="user-section">
+                            <h5><i class="fas fa-user-friends"></i> 相关用户</h5>
+                            <div style="background: #f8f9fa; padding: 15px; border-radius: 5px;">
+                                <div style="margin-bottom: 10px;">
+                                    <strong>发布者：</strong>
+                                    <span style="color: #3498db;">{{ complaint.publisher_name }}</span>
+                                </div>
+                                <div>
+                                    <strong>跑腿员：</strong>
+                                    <span style="color: #e74c3c;">{{ complaint.acceptor_name }}</span>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- 任务信息 -->
+                        <div class="task-section">
+                            <h5><i class="fas fa-info-circle"></i> 任务信息</h5>
+                            <div style="background: #f8f9fa; padding: 15px; border-radius: 5px;">
+                                <div><strong>任务描述：</strong>{{ complaint.description or "无描述" }}</div>
+                                <div style="margin-top: 8px;">
+                                    <strong>发布时间：</strong>{{ complaint.task_time }}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 完成凭证 -->
+                    <div style="margin-bottom: 20px;">
+                        <h5><i class="fas fa-check-circle"></i> 跑腿员完成凭证</h5>
+                        <div style="background: #f8f9fa; padding: 15px; border-radius: 5px;">
+                            {% if complaint.proof_text %}
+                                <div style="margin-bottom: 10px;">
+                                    <strong>文字说明：</strong>
+                                    <div style="padding: 10px; background: white; border-radius: 3px; margin-top: 5px;">
+                                        {{ complaint.proof_text }}
+                                    </div>
+                                </div>
+                            {% endif %}
+                            
+                            {% if complaint.proof_image %}
+                                <div>
+                                    <strong>图片凭证：</strong>
+                                    <div style="margin-top: 10px;">
+                                        <img src="{{ complaint.proof_image }}" 
+                                             alt="完成凭证" 
+                                             style="max-width: 300px; max-height: 300px; border: 1px solid #ddd; border-radius: 5px; cursor: pointer;"
+                                             onclick="showImageModal('{{ complaint.proof_image }}')">
+                                    </div>
+                                </div>
+                            {% endif %}
+                            
+                            {% if not complaint.proof_text and not complaint.proof_image %}
+                                <div style="color: #999; text-align: center; padding: 20px;">
+                                    <i class="fas fa-exclamation-circle"></i> 跑腿员未提供完成凭证
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    
+                    <!-- 投诉内容 -->
+                    <div style="margin-bottom: 20px;">
+                        <h5><i class="fas fa-exclamation-circle"></i> 投诉内容</h5>
+                        <div style="background: #fff3cd; border-left: 4px solid #ffc107; padding: 15px; border-radius: 0 5px 5px 0;">
+                            <div style="margin-bottom: 10px;">
+                                <strong>投诉理由：</strong>
+                                <div style="padding: 10px; background: white; border-radius: 3px; margin-top: 5px;">
+                                    {{ complaint.complaint_text or "未填写具体投诉理由" }}
+                                </div>
+                            </div>
+                            
+                            {% if complaint.complaint_image %}
+                                <div>
+                                    <strong>投诉证据图片：</strong>
+                                    <div style="margin-top: 10px;">
+                                        <img src="{{ complaint.complaint_image }}" 
+                                             alt="投诉证据" 
+                                             style="max-width: 300px; max-height: 300px; border: 1px solid #ddd; border-radius: 5px; cursor: pointer;"
+                                             onclick="showImageModal('{{ complaint.complaint_image }}')">
+                                    </div>
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    
+                    <!-- 处理按钮 -->
+                    <div style="text-align: center; padding-top: 15px; border-top: 1px solid #eee;">
+                        <button class="btn btn-primary" onclick="showFullResolveModal({{ complaint.task_id }}, '{{ complaint.title }}', {{ complaint.price }})">
+                            <i class="fas fa-gavel"></i> 处理此投诉
+                        </button>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="alert alert-success" style="text-align: center; padding: 40px;">
+                <i class="fas fa-check-circle" style="font-size: 3em; margin-bottom: 20px; color: #2ecc71;"></i>
+                <h4>没有待处理的投诉</h4>
+                <p class="text-muted">当前系统运行良好，暂无用户投诉需要处理。</p>
+                <a href="{{ url_for('admin_dashboard') }}" class="btn btn-primary">
+                    <i class="fas fa-tachometer-alt"></i> 返回仪表板
+                </a>
+            </div>
+        {% endif %}
+    </div>
+    
+    <!-- 完整的处理投诉模态框 -->
+    <div id="fullResolveModal" class="modal-overlay">
+        <div class="modal-content" style="max-width: 700px;">
+            <h3><i class="fas fa-gavel"></i> 投诉仲裁</h3>
+            <form id="fullResolveForm" onsubmit="submitFullComplaintResolution(event)">
+                <input type="hidden" id="fullTaskId" name="task_id">
+                
+                <div class="form-group">
+                    <label>任务标题</label>
+                    <input type="text" id="fullTaskTitle" class="form-control" readonly>
+                </div>
+                
+                <div class="form-group">
+                    <label>裁决结果</label>
+                    <div class="radio-group" style="margin: 10px 0;">
+                        <label style="display: block; margin: 10px 0; padding: 10px; border: 2px solid #27ae60; border-radius: 5px; background: #f8fff8;">
+                            <input type="radio" name="result" value="refund_publisher" checked>
+                            <span style="color: #27ae60; font-weight: bold;">支持投诉（退款给发布者）</span><br>
+                            <small class="text-muted">- 任务无效，退款¥<span id="refundAmount">0.00</span>给发布者</small><br>
+                            <small class="text-muted">- 跑腿员未完成或完成质量差</small>
+                        </label>
+                        <label style="display: block; margin: 10px 0; padding: 10px; border: 2px solid #e74c3c; border-radius: 5px; background: #fff8f8;">
+                            <input type="radio" name="result" value="pay_acceptor">
+                            <span style="color: #e74c3c; font-weight: bold;">驳回投诉（支付给跑腿员）</span><br>
+                            <small class="text-muted">- 任务有效，支付¥<span id="payAmount">0.00</span>给跑腿员</small><br>
+                            <small class="text-muted">- 发布者无理投诉，任务已完成</small>
+                        </label>
+                    </div>
+                </div>
+                
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="form-group">
+                            <label>发布者信用分调整</label>
+                            <input type="number" name="credit_publisher" class="form-control" 
+                                   value="0" min="-10" max="10" id="creditPublisher">
+                            <small class="text-muted">正数加分，负数扣分</small>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="form-group">
+                            <label>跑腿员信用分调整</label>
+                            <input type="number" name="credit_acceptor" class="form-control" 
+                                   value="0" min="-10" max="10" id="creditAcceptor">
+                            <small class="text-muted">正数加分，负数扣分</small>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label>仲裁说明</label>
+                    <textarea name="remark" class="form-control" rows="4" 
+                              placeholder="请详细说明仲裁理由和依据..." required></textarea>
+                </div>
+                
+                <div class="alert alert-warning">
+                    <i class="fas fa-exclamation-triangle"></i>
+                    <strong>重要提示：</strong>此操作不可撤销，请仔细确认后再提交。
+                </div>
+                
+                <div style="text-align: right; margin-top: 20px;">
+                    <button type="button" class="btn btn-secondary" onclick="closeModal('fullResolveModal')">
+                        取消
+                    </button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-check"></i> 提交仲裁
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <!-- 图片查看模态框 -->
+    <div id="imageModal" class="modal-overlay" onclick="closeModal('imageModal')">
+        <div class="modal-content" style="max-width: 90vw; max-height: 90vh; background: transparent; border: none; padding: 0;">
+            <div style="position: absolute; top: 20px; right: 20px; z-index: 1001;">
+                <button type="button" class="btn btn-light" onclick="closeModal('imageModal')">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <img id="modalImage" src="" alt="" style="max-width: 100%; max-height: 90vh; display: block; margin: 0 auto;">
+        </div>
+    </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // 全局变量存储任务价格
+    let currentTaskPrice = 0;
+    
+    function showImageModal(imageUrl) {
+        document.getElementById('modalImage').src = imageUrl;
+        openModal('imageModal');
+    }
+    
+    function showFullResolveModal(taskId, taskTitle, price) {
+        currentTaskPrice = price;
+        
+        document.getElementById('fullTaskId').value = taskId;
+        document.getElementById('fullTaskTitle').value = taskTitle;
+        document.getElementById('refundAmount').textContent = price.toFixed(2);
+        document.getElementById('payAmount').textContent = price.toFixed(2);
+        
+        // 重置表单
+        document.getElementById('fullResolveForm').reset();
+        document.getElementById('creditPublisher').value = 0;
+        document.getElementById('creditAcceptor').value = 0;
+        
+        // 默认设置
+        document.querySelector('input[name="result"][value="refund_publisher"]').checked = true;
+        updateCreditSuggestions('refund_publisher');
+        
+        openModal('fullResolveModal');
+    }
+    
+    function updateCreditSuggestions(result) {
+        if (result === 'refund_publisher') {
+            // 支持投诉：发布者不减分，跑腿员建议扣5分
+            document.getElementById('creditPublisher').value = 0;
+            document.getElementById('creditAcceptor').value = -5;
+        } else {
+            // 驳回投诉：发布者建议加1分，跑腿员建议加2分
+            document.getElementById('creditPublisher').value = 1;
+            document.getElementById('creditAcceptor').value = 2;
+        }
+    }
+    
+    async function submitFullComplaintResolution(event) {
+        event.preventDefault();
+        
+        const form = document.getElementById('fullResolveForm');
+        const formData = new FormData(form);
+        
+        // 获取裁决结果
+        const result = document.querySelector('input[name="result"]:checked').value;
+        
+        // 验证信用分调整值
+        const creditPublisher = parseInt(formData.get('credit_publisher'));
+        const creditAcceptor = parseInt(formData.get('credit_acceptor'));
+        
+        if (isNaN(creditPublisher) || isNaN(creditAcceptor)) {
+            alert('信用分调整值必须为数字');
+            return;
+        }
+        
+        if (creditPublisher < -10 || creditPublisher > 10 || creditAcceptor < -10 || creditAcceptor > 10) {
+            alert('信用分调整值必须在-10到10之间');
+            return;
+        }
+        
+        // 显示确认对话框
+        const taskTitle = document.getElementById('fullTaskTitle').value;
+        const remark = formData.get('remark');
+        
+        let confirmMessage = '';
+        if (result === 'refund_publisher') {
+            confirmMessage = `确定要<strong style="color: #27ae60;">支持投诉</strong>吗？\n\n`
+                           + `任务：${taskTitle}\n`
+                           + `裁决：退款¥${currentTaskPrice.toFixed(2)}给发布者\n`
+                           + `信用分调整：发布者${creditPublisher >= 0 ? '+' : ''}${creditPublisher}分，跑腿员${creditAcceptor >= 0 ? '+' : ''}${creditAcceptor}分`;
+        } else {
+            confirmMessage = `确定要<strong style="color: #e74c3c;">驳回投诉</strong>吗？\n\n`
+                           + `任务：${taskTitle}\n`
+                           + `裁决：支付¥${currentTaskPrice.toFixed(2)}给跑腿员\n`
+                           + `信用分调整：发布者${creditPublisher >= 0 ? '+' : ''}${creditPublisher}分，跑腿员${creditAcceptor >= 0 ? '+' : ''}${creditAcceptor}分`;
+        }
+        
+        if (!confirm(confirmMessage)) {
+            return;
+        }
+        
+        // 提交请求
+        const submitBtn = event.target.querySelector('button[type="submit"]');
+        const originalText = submitBtn.innerHTML;
+        
+        try {
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 处理中...';
+            
+            const response = await fetch('/api/admin/resolve_complaint', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                },
+                body: new URLSearchParams(formData)
+            });
+            
+            const result = await response.json();
+            
+            if (result.success) {
+                alert('投诉处理成功！');
+                closeModal('fullResolveModal');
+                
+                // 从页面移除已处理的投诉
+                const complaintCard = document.querySelector(`.complaint-card [onclick*="${formData.get('task_id')}"]`)?.closest('.complaint-card');
+                if (complaintCard) {
+                    complaintCard.style.transition = 'opacity 0.5s';
+                    complaintCard.style.opacity = '0';
+                    
+                    setTimeout(() => {
+                        complaintCard.remove();
+                        
+                        // 如果没有投诉了，显示空状态
+                        if (!document.querySelector('.complaint-card')) {
+                            document.getElementById('complaintsList').innerHTML = `
+                                <div class="alert alert-success" style="text-align: center; padding: 40px;">
+                                    <i class="fas fa-check-circle" style="font-size: 3em; margin-bottom: 20px; color: #2ecc71;"></i>
+                                    <h4>所有投诉已处理完成</h4>
+                                    <p class="text-muted">当前系统运行良好，暂无用户投诉需要处理。</p>
+                                    <a href="{{ url_for('admin_dashboard') }}" class="btn btn-primary">
+                                        <i class="fas fa-tachometer-alt"></i> 返回仪表板
+                                    </a>
+                                </div>
+                            `;
+                        }
+                    }, 500);
+                }
+            } else {
+                alert('处理失败：' + result.message);
+            }
+        } catch (error) {
+            console.error('处理投诉失败:', error);
+            alert('请求失败，请重试');
+        } finally {
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = originalText;
+        }
+    }
+    
+    // 监听裁决结果变化
+    document.addEventListener('DOMContentLoaded', function() {
+        const resultRadios = document.querySelectorAll('input[name="result"]');
+        resultRadios.forEach(radio => {
+            radio.addEventListener('change', function() {
+                updateCreditSuggestions(this.value);
+            });
+        });
+    });
+    
+    // 模态框控制函数
+    function openModal(modalId) {
+        document.getElementById(modalId).style.display = 'flex';
+    }
+    
+    function closeModal(modalId) {
+        document.getElementById(modalId).style.display = 'none';
+    }
+</script>
+
+<style>
+.complaint-card:hover {
+    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    transform: translateY(-2px);
+    transition: all 0.3s ease;
+}
+
+.user-section h5, .task-section h5 {
+    color: #2c3e50;
+    border-bottom: 2px solid #3498db;
+    padding-bottom: 5px;
+    margin-bottom: 10px;
+}
+
+.task-status {
+    display: inline-block;
+    padding: 5px 10px;
+    border-radius: 4px;
+    font-size: 0.85em;
+    font-weight: bold;
+}
+
+.status-complaint {
+    background: #f8d7da;
+    color: #721c24;
+    border: 1px solid #f5c6cb;
+}
+
+.btn-primary {
+    background: #3498db;
+    border-color: #3498db;
+    padding: 10px 30px;
+    font-weight: bold;
+}
+
+.btn-primary:hover {
+    background: #2980b9;
+    border-color: #2980b9;
+}
+
+.modal-content {
+    max-height: 90vh;
+    overflow-y: auto;
+}
+
+.form-group {
+    margin-bottom: 20px;
+}
+
+.form-group label {
+    font-weight: bold;
+    margin-bottom: 8px;
+    display: block;
+    color: #2c3e50;
+}
+
+.radio-group label {
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.radio-group label:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+}
+
+input[type="radio"] {
+    margin-right: 10px;
+}
+</style>
+{% endblock %}

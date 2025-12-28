@@ -1,0 +1,359 @@
+{% extends "layout.html" %}
+
+{% block title %}个人中心 - 校园跑腿系统{% endblock %}
+
+{% block content %}
+<div class="profile-container">
+    <h1><i class="fas fa-user-circle"></i> 个人中心</h1>
+    
+    <div class="profile-header">
+        <div class="avatar">
+            <i class="fas fa-user fa-3x"></i>
+        </div>
+        <div class="user-info">
+            <h2>{{ user.username }}</h2>
+        </div>
+    </div>
+    
+    <div class="profile-stats">
+        <div class="stat-card">
+            <div class="stat-icon">
+                <i class="fas fa-star"></i>
+            </div>
+            <div class="stat-content">
+                <h3 style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
+                    <span>信用分</span>
+                    <a href="javascript:void(0)" 
+                       onclick="showCreditRulesModal()"
+                       class="credit-detail-link">
+                        详情 <i class="fas fa-chevron-right"></i>
+                    </a>
+                </h3>
+                <p class="stat-value">{{ user.credit_score }}/120分</p>
+                <p class="stat-desc">
+                    {% if user.credit_score >= 90 %}
+                    <span class="status-good">优秀</span> - 享有完整权限
+                    {% elif user.credit_score >= 80 %}
+                    <span class="status-ok">良好</span> - 无法接取任务
+                    {% else %}
+                    <span class="status-warning">一般</span> - 无法接取、发布任务
+                    {% endif %}
+                </p>
+            </div>
+        </div>
+        
+        <div class="stat-card">
+            <div class="stat-icon">
+                <i class="fas fa-wallet"></i>
+            </div>
+            <div class="stat-content">
+                <h3>账户余额</h3>
+                <p class="stat-value">{{ "%.2f"|format(user.balance) }}元</p>
+                <p class="stat-desc">虚拟货币，仅限平台使用</p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="profile-actions">
+        <h3>功能菜单</h3>
+        <div class="action-grid">
+            <a href="/task_hall" class="action-card">
+                <i class="fas fa-tasks"></i>
+                <h4>任务大厅</h4>
+                <p>浏览可接取任务</p>
+            </a>
+            
+            <a href="/my_tasks" class="action-card">
+                <i class="fas fa-history"></i>
+                <h4>我的任务</h4>
+                <p>查看发布和接取记录</p>
+            </a>
+            
+            <a href="/create_task" class="action-card {% if user.credit_score < 80 %}disabled{% endif %}" 
+               {% if user.credit_score < 80 %}onclick="alert('信用分不足80分，无法发布任务'); return false;"{% endif %}>
+                <i class="fas fa-plus-circle"></i>
+                <h4>发布任务</h4>
+                <p>需要信用分≥80</p>
+            </a>
+            
+            <a href="/messages" class="action-card">
+                <i class="fas fa-envelope"></i>
+                <h4>消息中心</h4>
+                <p>查看系统消息</p>
+            </a>
+        </div>
+    </div>
+</div>
+
+<div id="creditRulesModal" class="modal">
+    <div class="modal-overlay" onclick="hideCreditRulesModal()"></div>
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3><i class="fas fa-info-circle"></i> 信用分规则说明</h3>
+            <button class="modal-close" onclick="hideCreditRulesModal()">&times;</button>
+        </div>
+        <div class="modal-body">
+            <div class="rule-section">
+                <h4>信用分概览</h4>
+                <p>• 当前信用分：<strong>{{ user.credit_score }}/120分</strong></p>
+                <p>• 初始信用分：新用户注册获得100分</p>
+                <p>• 信用分范围：0-120分（达到上限后不再增加）</p>
+            </div>
+            
+            <div class="rule-section">
+                <h4>加分规则</h4>
+                <p>• 作为发布者成功完成一个订单：<strong>+1分</strong></p>
+                <p>• 作为跑腿员成功完成一个订单：<strong>+2分</strong></p>
+            </div>
+            
+            <div class="rule-section">
+                <h4>扣分规则</h4>
+                <p>• 发布者取消"已接单但未开始"的订单：<strong>-1分</strong></p>
+                <p>• 跑腿员取消"已接单但未开始"的订单：<strong>-3分</strong></p>
+                <p>• 跑腿员承接的订单被投诉且投诉成立：<strong>-5分</strong></p>
+            </div>
+            
+            <div class="rule-section">
+                <h4>🔄 恢复机制</h4>
+                <p>• 每日首次登录：信用分<strong>+1分</strong>（最高120分）</p>
+            </div>
+            
+            <div class="rule-section">
+                <h4>权限限制</h4>
+                <p>• 信用分 < 90：<strong>无法接取</strong>新任务</p>
+                <p>• 信用分 < 80：<strong>无法发布</strong>新任务且<strong>无法取消</strong>已接单的订单</p>
+            </div>
+            
+            <div class="rule-tips">
+                <h4><i class="fas fa-lightbulb"></i> 温馨提示</h4>
+                <p>1. 保持良好信用以享有完整权限</p>
+                <p>2. 谨慎取消已接单订单，避免信用分下降</p>
+                <p>3. 每日登录可获得信用分</p>
+                <p>4. 及时完成任务可获得信用分奖励</p>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn-secondary" onclick="hideCreditRulesModal()">
+                <i class="fas fa-times"></i> 关闭
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// 显示信用分规则模态框
+function showCreditRulesModal() {
+    const modal = document.getElementById('creditRulesModal');
+    modal.style.display = 'block';
+    // 防止背景滚动
+    document.body.style.overflow = 'hidden';
+    
+    // 添加动画效果
+    setTimeout(() => {
+        modal.querySelector('.modal-content').style.transform = 'translateY(0)';
+        modal.querySelector('.modal-content').style.opacity = '1';
+    }, 10);
+}
+
+// 隐藏信用分规则模态框
+function hideCreditRulesModal() {
+    const modal = document.getElementById('creditRulesModal');
+    const modalContent = modal.querySelector('.modal-content');
+    
+    modalContent.style.transform = 'translateY(-50px)';
+    modalContent.style.opacity = '0';
+    
+    setTimeout(() => {
+        modal.style.display = 'none';
+        document.body.style.overflow = 'auto';
+    }, 300);
+}
+
+// 按ESC键关闭模态框
+document.addEventListener('keydown', function(event) {
+    if (event.key === 'Escape') {
+        hideCreditRulesModal();
+    }
+});
+
+// 点击模态框内容外部关闭
+document.getElementById('creditRulesModal').addEventListener('click', function(event) {
+    if (event.target === this) {
+        hideCreditRulesModal();
+    }
+});
+</script>
+
+<style>
+/* 信用分详情链接样式 */
+.credit-detail-link {
+    color: #007bff;
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: normal;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    transition: all 0.3s;
+}
+
+.credit-detail-link:hover {
+    color: #0056b3;
+    text-decoration: underline;
+    transform: translateX(2px);
+}
+
+.credit-detail-link i {
+    font-size: 12px;
+    transition: transform 0.3s;
+}
+
+.credit-detail-link:hover i {
+    transform: translateX(3px);
+}
+
+/* 模态框样式 */
+.modal {
+    display: none;
+    position: fixed;
+    z-index: 1000;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+}
+
+.modal-overlay {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0, 0, 0, 0.5);
+}
+
+.modal-content {
+    position: relative;
+    background-color: white;
+    margin: 5% auto;
+    padding: 0;
+    width: 90%;
+    max-width: 600px;
+    max-height: 80vh;
+    border-radius: 12px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+    overflow-y: auto;
+    transform: translateY(-50px);
+    opacity: 0;
+    transition: transform 0.3s, opacity 0.3s;
+}
+
+.modal-header {
+    padding: 20px 25px;
+    border-bottom: 1px solid #eee;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    border-radius: 12px 12px 0 0;
+}
+
+.modal-header h3 {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.modal-close {
+    background: none;
+    border: none;
+    font-size: 28px;
+    color: white;
+    cursor: pointer;
+    padding: 0;
+    width: 30px;
+    height: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.2s;
+}
+
+.modal-close:hover {
+    transform: scale(1.2);
+}
+
+.modal-body {
+    padding: 25px;
+}
+
+.modal-footer {
+    padding: 20px 25px;
+    border-top: 1px solid #eee;
+    text-align: right;
+}
+
+/* 规则内容样式 */
+.rule-section {
+    margin-bottom: 20px;
+    padding-bottom: 15px;
+    border-bottom: 1px solid #f0f0f0;
+}
+
+.rule-section:last-child {
+    border-bottom: none;
+}
+
+.rule-section h4 {
+    color: #2c3e50;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.rule-section p {
+    margin: 8px 0;
+    padding-left: 15px;
+    color: #555;
+    line-height: 1.5;
+}
+
+.rule-tips {
+    background: #f8f9fa;
+    padding: 20px;
+    border-radius: 8px;
+    margin-top: 25px;
+    border-left: 4px solid #4CAF50;
+}
+
+.rule-tips h4 {
+    color: #4CAF50;
+    margin-top: 0;
+}
+
+.rule-tips p {
+    margin: 8px 0;
+    color: #666;
+}
+
+/* 响应式设计 */
+@media (max-width: 768px) {
+    .modal-content {
+        width: 95%;
+        margin: 10% auto;
+        max-height: 85vh;
+    }
+    
+    .modal-header {
+        padding: 15px;
+    }
+    
+    .modal-body {
+        padding: 20px;
+    }
+}
+</style>
+{% endblock %}

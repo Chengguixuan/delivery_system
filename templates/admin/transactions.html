@@ -1,0 +1,295 @@
+{% extends "admin/layout.html" %}
+
+{% block title %}交易记录{% endblock %}
+
+{% block content %}
+    <div class="admin-header">
+        <h1><i class="fas fa-exchange-alt"></i> 交易记录</h1>
+        <p>查看所有资金流水和交易记录</p>
+    </div>
+
+    <div class="admin-card">
+        <h3><i class="fas fa-filter"></i> 筛选条件</h3>
+        <div style="display: flex; gap: 10px; margin-bottom: 20px;">
+            <select id="typeFilter" class="form-control" style="flex: 1;" onchange="filterTransactions()">
+                <option value="">所有类型</option>
+                <option value="task_payment">任务支付</option>
+                <option value="task_refund">任务退款</option>
+                <option value="admin_adjustment">余额调整</option>
+                <option value="complaint_refund">投诉退款</option>
+                <option value="complaint_payment">投诉支付</option>
+            </select>
+            
+            <input type="text" id="userSearch" class="form-control" style="flex: 1;" 
+                   placeholder="搜索用户名..." onkeyup="filterTransactions()">
+                   
+            <input type="date" id="dateFrom" class="form-control" style="flex: 1;" onchange="filterTransactions()">
+            <input type="date" id="dateTo" class="form-control" style="flex: 1;" onchange="filterTransactions()">
+        </div>
+    </div>
+
+    <div class="admin-card">
+        <h3><i class="fas fa-list"></i> 交易记录</h3>
+        
+        <div style="overflow-x: auto;">
+            <table class="table" id="transactionsTable">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>用户</th>
+                        <th>金额</th>
+                        <th>类型</th>
+                        <th>描述</th>
+                        <th>管理员</th>
+                        <th>任务ID</th>
+                        <th>时间</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for trans in transactions %}
+                    <tr data-type="{{ trans.type }}"
+                        data-username="{{ trans.username.lower() if trans.username else '' }}"
+                        data-date="{{ trans.created_at[:10] }}"
+                        data-amount="{{ trans.amount }}">
+                        <td>{{ trans.id }}</td>
+                        <td>
+                            {% if trans.username %}
+                                {{ trans.username }}
+                            {% else %}
+                                用户{{ trans.user_id }}
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if trans.amount > 0 %}
+                                <span style="color: #27ae60;">+¥{{ "%.2f"|format(trans.amount) }}</span>
+                            {% else %}
+                                <span style="color: #e74c3c;">-¥{{ "%.2f"|format(-trans.amount) }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if trans.type == 'task_payment' %}
+                                <span class="badge badge-primary">任务支付</span>
+                            {% elif trans.type == 'task_refund' %}
+                                <span class="badge badge-warning">任务退款</span>
+                            {% elif trans.type == 'admin_adjustment' %}
+                                <span class="badge badge-info">余额调整</span>
+                            {% elif trans.type == 'complaint_refund' %}
+                                <span class="badge badge-danger">投诉退款</span>
+                            {% elif trans.type == 'complaint_payment' %}
+                                <span class="badge badge-success">投诉支付</span>
+                            {% else %}
+                                <span class="badge badge-secondary">{{ trans.type }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {{ trans.description or '' }}
+                            {% if trans.task_id %}
+                                <br><small class="text-muted">任务ID: {{ trans.task_id }}</small>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if trans.admin_id %}
+                                管理员{{ trans.admin_id }}
+                            {% else %}
+                                系统
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if trans.task_id %}
+                                <a href="#" onclick="showTaskDetails({{ trans.task_id }})">{{ trans.task_id }}</a>
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+                        <td>{{ trans.created_at[:16] }}</td>
+                        <td>
+                            <button class="btn btn-sm btn-info" onclick="showTransactionDetails({{ trans.id }})">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        
+        <div class="alert alert-info" style="margin-top: 20px;">
+            <i class="fas fa-info-circle"></i>
+            <strong>统计信息：</strong>
+            总收入: <strong>¥{{ total_income }}</strong> | 
+            总支出: <strong>¥{{ total_expense }}</strong> | 
+            交易总数: <strong>{{ total_count }}</strong>
+        </div>
+    </div>
+    
+    <!-- 交易详情模态框 -->
+    <div id="transactionDetailModal" class="modal-overlay">
+        <div class="modal-content" style="max-width: 600px;">
+            <h3><i class="fas fa-info-circle"></i> 交易详情</h3>
+            <div id="transactionDetailContent">
+                <!-- 内容通过JavaScript动态加载 -->
+            </div>
+            <div style="text-align: right; margin-top: 20px;">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('transactionDetailModal')">
+                    关闭
+                </button>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // 设置默认日期
+    document.addEventListener('DOMContentLoaded', function() {
+        const today = new Date().toISOString().split('T')[0];
+        const weekAgo = new Date();
+        weekAgo.setDate(weekAgo.getDate() - 7);
+        const weekAgoStr = weekAgo.toISOString().split('T')[0];
+        
+        document.getElementById('dateFrom').value = weekAgoStr;
+        document.getElementById('dateTo').value = today;
+        
+        filterTransactions();
+    });
+    
+    // 筛选交易记录
+    function filterTransactions() {
+        const typeFilter = document.getElementById('typeFilter').value;
+        const userSearch = document.getElementById('userSearch').value.toLowerCase();
+        const dateFrom = document.getElementById('dateFrom').value;
+        const dateTo = document.getElementById('dateTo').value;
+        
+        const rows = document.querySelectorAll('#transactionsTable tbody tr');
+        
+        rows.forEach(row => {
+            const type = row.getAttribute('data-type');
+            const username = row.getAttribute('data-username');
+            const date = row.getAttribute('data-date');
+            
+            let show = true;
+            
+            // 类型筛选
+            if (typeFilter && type !== typeFilter) {
+                show = false;
+            }
+            
+            // 用户搜索
+            if (userSearch && !username.includes(userSearch)) {
+                show = false;
+            }
+            
+            // 日期筛选
+            if (dateFrom && date < dateFrom) {
+                show = false;
+            }
+            if (dateTo && date > dateTo) {
+                show = false;
+            }
+            
+            row.style.display = show ? '' : 'none';
+        });
+    }
+    
+    // 显示交易详情
+    async function showTransactionDetails(transactionId) {
+        try {
+            const response = await fetch(`/api/admin/transaction/${transactionId}/details`);
+            const result = await response.json();
+            
+            if (result.success) {
+                document.getElementById('transactionDetailContent').innerHTML = result.html;
+                openModal('transactionDetailModal');
+            } else {
+                showMessage(result.message, 'danger');
+            }
+        } catch (error) {
+            console.error('获取交易详情失败:', error);
+            showMessage('获取交易详情失败', 'danger');
+        }
+    }
+    
+    // 显示任务详情
+    async function showTaskDetails(taskId) {
+        try {
+            const response = await fetch(`/api/task/${taskId}/details`);
+            const result = await response.json();
+            
+            if (result.success) {
+                const modalContent = `
+                    <div style="padding: 20px; max-height: 60vh; overflow-y: auto;">
+                        ${result.html}
+                    </div>
+                `;
+                
+                const modal = document.createElement('div');
+                modal.className = 'modal-overlay';
+                modal.style.display = 'block';
+                modal.innerHTML = `
+                    <div class="modal-content" style="max-width: 800px;">
+                        <h3><i class="fas fa-tasks"></i> 关联任务详情</h3>
+                        ${modalContent}
+                        <div style="text-align: right; margin-top: 20px;">
+                            <button type="button" class="btn btn-secondary" onclick="this.closest('.modal-overlay').remove()">
+                                关闭
+                            </button>
+                        </div>
+                    </div>
+                `;
+                
+                document.body.appendChild(modal);
+            } else {
+                showMessage(result.message, 'danger');
+            }
+        } catch (error) {
+            console.error('获取任务详情失败:', error);
+            showMessage('获取任务详情失败', 'danger');
+        }
+    }
+</script>
+
+<style>
+.badge {
+    display: inline-block;
+    padding: 0.25em 0.4em;
+    font-size: 0.75em;
+    font-weight: 700;
+    line-height: 1;
+    text-align: center;
+    white-space: nowrap;
+    vertical-align: baseline;
+    border-radius: 0.25rem;
+}
+
+.badge-primary {
+    background-color: #007bff;
+    color: white;
+}
+
+.badge-warning {
+    background-color: #ffc107;
+    color: #212529;
+}
+
+.badge-info {
+    background-color: #17a2b8;
+    color: white;
+}
+
+.badge-danger {
+    background-color: #dc3545;
+    color: white;
+}
+
+.badge-success {
+    background-color: #28a745;
+    color: white;
+}
+
+.badge-secondary {
+    background-color: #6c757d;
+    color: white;
+}
+</style>
+{% endblock %}

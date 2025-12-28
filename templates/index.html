@@ -1,0 +1,61 @@
+{% extends "layout.html" %}
+
+{% block title %}首页 - 校园跑腿系统{% endblock %}
+
+{% block content %}
+<div class="hero">
+    <div class="hero-content">
+        <h1>校园跑腿，互助互惠</h1>
+        <p>发布任务、接取任务，让校园生活更便捷</p>
+        
+        {% if not is_logged_in %}
+        <div class="hero-buttons">
+            <a href="{{ url_for('show_register') }}" class="btn-primary">立即注册</a>
+            <a href="{{ url_for('show_login') }}" class="btn-secondary">登录系统</a>
+        </div>
+        {% else %}
+        <div class="hero-buttons">
+            <a href="{{ url_for('task_hall') }}" class="btn-primary">查看任务大厅</a>
+            <a href="{{ url_for('profile') }}" class="btn-secondary">个人中心</a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<div class="features">
+    <h2 class="section-title">系统功能简介</h2>
+    <div class="features-grid">
+        <div class="feature-card">
+            <i class="fas fa-user-plus"></i>
+            <h3>用户注册登录</h3>
+            <p>安全注册，验证用户名唯一性，密码加密存储</p>
+        </div>
+        <div class="feature-card">
+            <i class="fas fa-tasks"></i>
+            <h3>任务发布接取</h3>
+            <p>发布跑腿需求，接取任务赚取报酬</p>
+        </div>
+        <div class="feature-card">
+            <i class="fas fa-star"></i>
+            <h3>信用积分系统</h3>
+            <p>通过信用分评估用户可靠性</p>
+        </div>
+        <div class="feature-card">
+            <i class="fas fa-exchange-alt"></i>
+            <h3>订单全程管理</h3>
+            <p>从发布到完成的完整订单流程</p>
+        </div>
+    </div>
+</div>
+
+<div class="system-info">
+    <h2>系统特色</h2>
+    <ul>
+        <li><i class="fas fa-check-circle"></i> 校园内部服务，安全可靠</li>
+        <li><i class="fas fa-check-circle"></i> 信用分系统，保障交易安全</li>
+        <li><i class="fas fa-check-circle"></i> 简单易用的任务发布流程</li>
+        <li><i class="fas fa-check-circle"></i> 自动订单确认和资金结算</li>
+        <li><i class="fas fa-check-circle"></i> 完善的投诉处理机制</li>
+    </ul>
+</div>
+{% endblock %}

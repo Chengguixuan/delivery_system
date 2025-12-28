@@ -1,0 +1,56 @@
+# =================================
+# 校园跑腿系统专用 .gitignore
+# =================================
+
+# 1. Python缓存文件（你有的：__pycache__/）
+__pycache__/
+*.py[cod]
+*$py.class
+
+# 2. 虚拟环境（你有的：venv/）
+venv/
+.env/
+env/
+ENV/
+env.bak/
+venv.bak/
+
+# 3. 数据库文件（你有的：campus.db）
+*.db
+*.sqlite
+*.sqlite3
+*.db-*
+*-wal
+*-shm
+*-journal
+
+# 4. 备份文件（你有的：project_backup/）
+project_backup/
+*.bak
+*.backup
+*.old
+
+# 5. IDE配置文件
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# 6. 系统文件
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+desktop.ini
+
+# 7. 临时文件
+*.tmp
+*.temp
+*~
+
+# 8. 日志文件
+*.log

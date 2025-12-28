@@ -1,0 +1,95 @@
+{% extends "admin/layout.html" %}
+
+{% block title %}仪表板{% endblock %}
+
+{% block content %}
+    <div class="admin-header">
+        <h1><i class="fas fa-tachometer-alt"></i> 管理员仪表板</h1>
+        <p>系统概览和统计数据</p>
+    </div>
+
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-icon" style="color: #3498db;">
+                <i class="fas fa-users"></i>
+            </div>
+            <div class="stat-number">{{ total_users }}</div>
+            <div class="stat-label">注册用户</div>
+        </div>
+        
+        <div class="stat-card">
+            <div class="stat-icon" style="color: #e74c3c;">
+                <i class="fas fa-user-slash"></i>
+            </div>
+            <div class="stat-number">{{ banned_users }}</div>
+            <div class="stat-label">封禁用户</div>
+        </div>
+        
+        <div class="stat-card">
+            <div class="stat-icon" style="color: #2ecc71;">
+                <i class="fas fa-tasks"></i>
+            </div>
+            <div class="stat-number">{{ total_tasks }}</div>
+            <div class="stat-label">总任务数</div>
+        </div>
+        
+        <div class="stat-card">
+            <div class="stat-icon" style="color: #9b59b6;">
+                <i class="fas fa-check-circle"></i>
+            </div>
+            <div class="stat-number">{{ completed_tasks }}</div>
+            <div class="stat-label">已完成任务</div>
+        </div>
+        
+        <div class="stat-card">
+            <div class="stat-icon" style="color: #f39c12;">
+                <i class="fas fa-exclamation-triangle"></i>
+            </div>
+            <div class="stat-number">{{ complaint_tasks }}</div>
+            <div class="stat-label">待处理投诉</div>
+        </div>
+        
+        <div class="stat-card">
+            <div class="stat-icon" style="color: #1abc9c;">
+                <i class="fas fa-yen-sign"></i>
+            </div>
+            <div class="stat-number">¥{{ "%.2f"|format(total_balance) }}</div>
+            <div class="stat-label">系统总余额</div>
+        </div>
+        
+        <div class="stat-card">
+            <div class="stat-icon" style="color: #34495e;">
+                <i class="fas fa-calendar-day"></i>
+            </div>
+            <div class="stat-number">{{ today_tasks }}</div>
+            <div class="stat-label">今日新增任务</div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="admin-card" style="flex: 2;">
+            <h3><i class="fas fa-bullhorn"></i> 系统公告</h3>
+            <div class="alert alert-info">
+                <strong>管理员提示：</strong>请定期检查投诉处理和用户反馈。
+            </div>
+            <div class="alert alert-warning">
+                <strong>维护通知：</strong>系统将于每周日凌晨2:00-4:00进行维护。
+            </div>
+        </div>
+        
+        <div class="admin-card" style="flex: 1;">
+            <h3><i class="fas fa-quick-action"></i> 快速操作</h3>
+            <div style="display: flex; flex-direction: column; gap: 10px;">
+                <a href="{{ url_for('admin_complaints') }}" class="btn btn-warning btn-block">
+                    <i class="fas fa-exclamation-triangle"></i> 处理投诉
+                </a>
+                <a href="{{ url_for('admin_users') }}" class="btn btn-primary btn-block">
+                    <i class="fas fa-user-plus"></i> 管理用户
+                </a>
+                <a href="{{ url_for('admin_transactions') }}" class="btn btn-success btn-block">
+                    <i class="fas fa-search-dollar"></i> 查看交易
+                </a>
+            </div>
+        </div>
+    </div>
+{% endblock %}

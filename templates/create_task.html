@@ -1,0 +1,433 @@
+{% extends "layout.html" %}
+
+{% block title %}发布任务 - 校园跑腿系统{% endblock %}
+
+{% block content %}
+<div class="create-task-container">
+    <div class="create-task-card">
+        <h2><i class="fas fa-plus-circle"></i> 发布新任务</h2>
+        <p class="task-subtitle">填写任务信息，让跑腿员帮助您</p>
+        
+        <div class="task-tips">
+            <div class="tip">
+                <i class="fas fa-exclamation-circle"></i>
+                <p>若您的订单被接取后取消，将自动加价重新发布</p>
+            </div>
+            <div class="tip">
+                <i class="fas fa-exclamation-circle"></i>
+                <p>订单完成后，您有24小时确认，超时将自动确认并付款</p>
+            </div>
+        </div>
+        
+        <form id="createTaskForm" class="task-form">
+            <div class="form-section">
+                <h3><i class="fas fa-info-circle"></i> 基本信息</h3>
+                
+                <div class="form-group">
+                    <label for="title">任务标题 *</label>
+                    <input type="text" id="title" name="title" required 
+                           placeholder="例如：代取快递、买早餐等"
+                           maxlength="50">
+                    <div class="form-error" id="title-error"></div>
+                </div>
+                
+                <div class="form-group">
+                    <label for="description">任务描述 *</label>
+                    <textarea id="description" name="description" required 
+                              placeholder="请详细描述您的需求，如商品名称、注意事项、具体要求等"
+                              rows="4"></textarea>
+                    <div class="form-error" id="description-error"></div>
+                </div>
+                
+                <div class="form-group">
+                    <label for="price">任务报酬（元） *</label>
+                    <input type="number" id="price" name="price" required 
+                           placeholder="请输入正整数"
+                           min="1" step="1">
+                    <div class="form-hint">任务完成后将从您的账户扣除</div>
+                    <div class="form-error" id="price-error"></div>
+                </div>
+            </div>
+            
+            <div class="form-section">
+                <h3><i class="fas fa-map-marker-alt"></i> 地点信息</h3>
+
+                <!-- 取件地点 -->
+                <div class="form-group">
+                    <label for="location_from_type">取件地点类型 *</label>
+                    <select id="location_from_type" name="location_from_type" required onchange="updateFromLocation()">
+                        <option value="">请选择地点类型</option>
+                        <option value="campus">校园地点</option>
+                        <option value="dormitory">宿舍楼</option>
+                    </select>
+                    <div class="form-error" id="location_from_type-error"></div>
+                </div>
+
+                <div id="from_campus_container" style="display: none;">
+                    <div class="form-group">
+                        <label for="location_from_campus">选择校园地点 *</label>
+                        <select id="location_from_campus" name="location_from_campus">
+                            <option value="">请选择具体地点</option>
+                            <option value="快递中心">快递中心</option>
+                            <option value="学生食堂">学生食堂</option>
+                            <option value="图书馆">图书馆</option>
+                            <option value="东门">东门</option>
+                            <option value="南门">南门</option>
+                            <option value="膳北小馆">膳北小馆</option>
+                            <option value="西亚兴安商业城">西亚兴安商业城</option>
+                            <option value="特色餐厅">特色餐厅</option>
+                            <option value="体育馆">体育馆</option>
+                            <option value="教学大楼">教学大楼</option>
+                            <option value="知识产权大楼">知识产权大楼</option>
+                        </select>
+                        <div class="form-error" id="location_from_campus-error"></div>
+                    </div>
+                </div>
+
+                <div id="from_dormitory_container" style="display: none;">
+                    <div class="form-group">
+                        <label>宿舍楼详细信息 *</label>
+                        <div class="dormitory-select-group">
+                            <select id="dorm_from_building" name="dorm_from_building">
+                                <option value="">选择楼栋</option>
+                                <option value="1栋">1栋</option>
+                                <option value="2栋">2栋</option>
+                                <option value="3栋">3栋</option>
+                                <option value="4栋">4栋</option>
+                                <option value="5栋">5栋</option>
+                                <option value="6栋">6栋</option>
+                                <option value="7栋">7栋</option>
+                                <option value="8栋">8栋</option>
+                            </select>
+
+                            <select id="dorm_from_floor" name="dorm_from_floor">
+                                <option value="">选择楼层</option>
+                                {% for i in range(1, 19) %}
+                                <option value="{{ i }}层">{{ i }}层</option>
+                                {% endfor %}
+                            </select>
+
+                            <select id="dorm_from_room" name="dorm_from_room">
+                                <option value="">选择房间号</option>
+                                {% for i in range(1, 21) %}
+                                <option value="{{ '%02d' % i }}号">{{ '%02d' % i }}号</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="form-error" id="location_from_dorm-error"></div>
+                    </div>
+                </div>
+
+                <!-- 送件地点 -->
+                <div class="form-group">
+                    <label for="location_to_type">送件地点类型 *</label>
+                    <select id="location_to_type" name="location_to_type" required onchange="updateToLocation()">
+                        <option value="">请选择地点类型</option>
+                        <option value="campus">校园地点</option>
+                        <option value="dormitory">宿舍楼</option>
+                    </select>
+                    <div class="form-error" id="location_to_type-error"></div>
+                </div>
+                
+                <div id="to_campus_container" style="display: none;">
+                    <div class="form-group">
+                        <label for="location_to_campus">选择校园地点 *</label>
+                        <select id="location_to_campus" name="location_to_campus">
+                            <option value="">请选择具体地点</option>
+                            <option value="快递中心">快递中心</option>
+                            <option value="学生食堂">学生食堂</option>
+                            <option value="图书馆">图书馆</option>
+                            <option value="东门">东门</option>
+                            <option value="南门">南门</option>
+                            <option value="膳北小馆">膳北小馆</option>
+                            <option value="西亚兴安商业城">西亚兴安商业城</option>
+                            <option value="特色餐厅">特色餐厅</option>
+                            <option value="体育馆">体育馆</option>
+                            <option value="教学大楼">教学大楼</option>
+                            <option value="知识产权大楼">知识产权大楼</option>
+                        </select>
+                        <div class="form-error" id="location_to_campus-error"></div>
+                    </div>
+                </div>
+                
+                <div id="to_dormitory_container" style="display: none;">
+                    <div class="form-group">
+                        <label>宿舍楼详细信息 *</label>
+                        <div class="dormitory-select-group">
+                            <select id="dorm_to_building" name="dorm_to_building">
+                                <option value="">选择楼栋</option>
+                                <option value="1栋">1栋</option>
+                                <option value="2栋">2栋</option>
+                                <option value="3栋">3栋</option>
+                                <option value="4栋">4栋</option>
+                                <option value="5栋">5栋</option>
+                                <option value="6栋">6栋</option>
+                                <option value="7栋">7栋</option>
+                                <option value="8栋">8栋</option>
+                            </select>
+                            
+                            <select id="dorm_to_floor" name="dorm_to_floor">
+                                <option value="">选择楼层</option>
+                                {% for i in range(1, 19) %}
+                                <option value="{{ i }}层">{{ i }}层</option>
+                                {% endfor %}
+                            </select>
+                            
+                            <select id="dorm_to_room" name="dorm_to_room">
+                                <option value="">选择房间号</option>
+                                {% for i in range(1, 21) %}
+                                <option value="{{ '%02d' % i }}号">{{ '%02d' % i }}号</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="form-error" id="location_to_dorm-error"></div>
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label for="deadline">期望完成时间 *</label>
+                    <input type="datetime-local" id="deadline" name="deadline" required>
+                    <script>
+                    document.addEventListener('DOMContentLoaded', function() {
+                        const input = document.getElementById('deadline');
+                        if (input.value && input.value.match(/NaN|Invalid/i)) {
+                            input.value = '';
+                        }
+                        input.min = new Date().toISOString().slice(0, 16);
+                    });
+                    </script>
+                    <div class="form-hint">请设置订单截止时间</div>
+                </div>
+            </div>
+            
+            <div class="form-section">
+                <h3><i class="fas fa-clipboard-check"></i> 确认发布</h3>
+                <div class="form-agreement">
+                    <input type="checkbox" id="task_agreement" name="task_agreement" required>
+                    <label for="task_agreement">我确认任务信息准确无误，理解并接受平台规则</label>
+                    <div class="form-error" id="agreement-error"></div>
+                </div>
+            </div>
+            
+            <div class="form-actions">
+                <button type="submit" class="btn-primary btn-block">
+                    <i class="fas fa-paper-plane"></i> 发布任务
+                </button>
+                <a href="{{ url_for('task_hall') }}" class="btn-secondary btn-block">
+                    <i class="fas fa-arrow-left"></i> 返回任务大厅
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// 地点选择切换函数
+function updateFromLocation() {
+    const type = document.getElementById('location_from_type').value;
+    document.getElementById('from_campus_container').style.display = 'none';
+    document.getElementById('from_dormitory_container').style.display = 'none';
+    
+    if (type === 'campus') {
+        document.getElementById('from_campus_container').style.display = 'block';
+    } else if (type === 'dormitory') {
+        document.getElementById('from_dormitory_container').style.display = 'block';
+    }
+}
+
+function updateToLocation() {
+    const type = document.getElementById('location_to_type').value;
+    document.getElementById('to_campus_container').style.display = 'none';
+    document.getElementById('to_dormitory_container').style.display = 'none';
+    
+    if (type === 'campus') {
+        document.getElementById('to_campus_container').style.display = 'block';
+    } else if (type === 'dormitory') {
+        document.getElementById('to_dormitory_container').style.display = 'block';
+    }
+}
+
+document.getElementById('createTaskForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    
+    // 收集表单数据
+    const formData = {
+        title: document.getElementById('title').value.trim(),
+        description: document.getElementById('description').value.trim(),
+        price: document.getElementById('price').value,
+        deadline: document.getElementById('deadline').value
+    };
+    
+    // 收集取件地点
+    const fromType = document.getElementById('location_from_type').value;
+    if (fromType === 'campus') {
+        formData.location_from = document.getElementById('location_from_campus').value;
+    } else if (fromType === 'dormitory') {
+        const building = document.getElementById('dorm_from_building').value;
+        const floor = document.getElementById('dorm_from_floor').value;
+        const room = document.getElementById('dorm_from_room').value;
+        formData.location_from = `宿舍楼 ${building} ${floor} ${room}`;
+    } else {
+        formData.location_from = '';
+    }
+    
+    // 收集送件地点
+    const toType = document.getElementById('location_to_type').value;
+    if (toType === 'campus') {
+        formData.location_to = document.getElementById('location_to_campus').value;
+    } else if (toType === 'dormitory') {
+        const building = document.getElementById('dorm_to_building').value;
+        const floor = document.getElementById('dorm_to_floor').value;
+        const room = document.getElementById('dorm_to_room').value;
+        formData.location_to = `宿舍楼 ${building} ${floor} ${room}`;
+    } else {
+        formData.location_to = '';
+    }
+    
+    // 清除之前的错误信息
+    document.querySelectorAll('.form-error').forEach(el => el.textContent = '');
+    
+    // 验证表单
+    let isValid = true;
+    
+    if (!formData.title) {
+        document.getElementById('title-error').textContent = '请填写任务标题';
+        isValid = false;
+    }
+    
+    if (!formData.description) {
+        document.getElementById('description-error').textContent = '请填写任务描述';
+        isValid = false;
+    }
+    
+    if (!formData.price || parseFloat(formData.price) <= 0) {
+        document.getElementById('price-error').textContent = '请填写有效的报酬金额';
+        isValid = false;
+    }
+    
+    // 验证取件地点
+    if (!fromType) {
+        document.getElementById('location_from_type-error').textContent = '请选择取件地点类型';
+        isValid = false;
+    } else if (fromType === 'campus') {
+        const campusValue = document.getElementById('location_from_campus').value;
+        if (!campusValue) {
+            document.getElementById('location_from_campus-error').textContent = '请选择校园地点';
+            isValid = false;
+        } else {
+            formData.location_from = campusValue;
+        }
+    } else if (fromType === 'dormitory') {
+        const building = document.getElementById('dorm_from_building').value;
+        const floor = document.getElementById('dorm_from_floor').value;
+        const room = document.getElementById('dorm_from_room').value;
+        
+        // 分别检查每个下拉框
+        if (!building || !floor || !room) {
+            document.getElementById('location_from_dorm-error').textContent = '请完整选择宿舍楼信息';
+            isValid = false;
+        } else {
+            formData.location_from = `宿舍楼 ${building} ${floor} ${room}`;
+        }
+    }
+
+    // 验证送件地点
+    if (!toType) {
+        document.getElementById('location_to_type-error').textContent = '请选择送件地点类型';
+        isValid = false;
+    } else if (toType === 'campus') {
+        const campusValue = document.getElementById('location_to_campus').value;
+        if (!campusValue) {
+            document.getElementById('location_to_campus-error').textContent = '请选择校园地点';
+            isValid = false;
+        } else {
+            formData.location_to = campusValue;
+        }
+    } else if (toType === 'dormitory') {
+        const building = document.getElementById('dorm_to_building').value;
+        const floor = document.getElementById('dorm_to_floor').value;
+        const room = document.getElementById('dorm_to_room').value;
+        
+        // 分别检查每个下拉框
+        if (!building || !floor || !room) {
+            document.getElementById('location_to_dorm-error').textContent = '请完整选择宿舍楼信息';
+            isValid = false;
+        } else {
+            formData.location_to = `宿舍楼 ${building} ${floor} ${room}`;
+        }
+    }
+    
+    if (!document.getElementById('task_agreement').checked) {
+        document.getElementById('agreement-error').textContent = '请确认任务信息并接受平台规则';
+        isValid = false;
+    }
+    
+    if (formData.deadline) {
+        const deadlineTime = new Date(formData.deadline);
+        const now = new Date();
+        const minDeadline = new Date(now.getTime() + 5 * 60000);
+        
+        if (deadlineTime < minDeadline) {
+            isValid = false;
+            
+            const deadlineInput = document.getElementById('deadline');
+            deadlineInput.classList.add('error');
+            
+            let errorElement = document.getElementById('deadline-error');
+            if (!errorElement) {
+                errorElement = document.createElement('div');
+                errorElement.id = 'deadline-error';
+                errorElement.className = 'form-error';
+                deadlineInput.parentNode.appendChild(errorElement);
+            }
+            errorElement.textContent = '截止时间必须至少是5分钟之后';
+        }
+    }
+
+    if (!isValid) return;
+    
+    // 显示加载状态
+    const submitBtn = this.querySelector('button[type="submit"]');
+    const originalText = submitBtn.innerHTML;
+    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 发布中...';
+    submitBtn.disabled = true;
+    
+    try {
+        const response = await fetch('/api/create_task', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(formData)
+        });
+        
+        const result = await response.json();
+        
+        if (result.success) {
+            submitBtn.innerHTML = '<i class="fas fa-check"></i> 发布成功';
+            setTimeout(() => {
+                window.location.href = '/task_hall';
+            }, 1500);
+        } else {
+            submitBtn.innerHTML = originalText;
+            submitBtn.disabled = false;
+            
+            if (result.message.includes('信用分')) {
+                alert(result.message);
+                window.location.href = '/profile';
+            } else {
+                alert('发布失败：' + result.message);
+            }
+        }
+    } catch (error) {
+        submitBtn.innerHTML = originalText;
+        submitBtn.disabled = false;
+        alert('网络错误，请稍后重试');
+        console.error('发布任务错误:', error);
+    }
+});
+
+</script>
+{% endblock %}

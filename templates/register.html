@@ -1,0 +1,160 @@
+{% extends "layout.html" %}
+
+{% block title %}注册 - 校园跑腿系统{% endblock %}
+
+{% block content %}
+<div class="auth-container">
+    <div class="auth-card">
+        <h2><i class="fas fa-user-plus"></i> 用户注册</h2>
+        <p class="auth-subtitle">创建您的校园跑腿账户</p>
+        
+        <form id="registerForm" class="auth-form">
+            <div class="form-group">
+                <label for="username">
+                    <i class="fas fa-user"></i> 用户名
+                </label>
+                <input type="text" id="username" name="username" required 
+                       placeholder="请输入用户名（3-20位字符）"
+                       pattern=".{3,20}"
+                       title="用户名长度需在3-20个字符之间">
+                <div class="form-hint">用户名需唯一，支持中英文、数字及常见符号</div>
+                <div class="form-error" id="username-error"></div>
+            </div>
+            
+            <div class="form-group">
+                <label for="password">
+                    <i class="fas fa-lock"></i> 密码
+                </label>
+                <input type="password" id="password" name="password" required 
+                       placeholder="请输入密码（至少6位，包含字母和数字）"
+                       pattern="^(?=.*[A-Za-z])(?=.*\d).{6,}$"
+                       title="密码至少6位，且必须包含字母和数字">
+                <div class="form-hint">密码需至少6位，且必须包含字母和数字</div>
+                <div class="form-error" id="password-error"></div>
+            </div>
+            
+            <div class="form-group">
+                <label for="confirm-password">
+                    <i class="fas fa-lock"></i> 确认密码
+                </label>
+                <input type="password" id="confirm-password" name="confirm-password" required 
+                       placeholder="请再次输入密码">
+                <div class="form-error" id="confirm-error"></div>
+            </div>
+            
+            <div class="form-agreement">
+                <input type="checkbox" id="agreement" name="agreement" required>
+                <label for="agreement">我已阅读并同意<a href="/terms" target="_blank">《用户服务协议》</a></label>
+                <div class="form-error" id="agreement-error"></div>
+            </div>
+            
+            <button type="submit" class="btn-primary btn-block">
+                <i class="fas fa-user-plus"></i> 注册账号
+            </button>
+        </form>
+        
+        <div class="auth-links">
+            <p>已有账号？ <a href="{{ url_for('show_login') }}">立即登录</a></p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById('registerForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    
+    const username = document.getElementById('username').value.trim();
+    const password = document.getElementById('password').value;
+    const confirmPassword = document.getElementById('confirm-password').value;
+    const agreement = document.getElementById('agreement').checked;
+    
+    // 清除之前的错误信息
+    document.querySelectorAll('.form-error').forEach(el => el.textContent = '');
+    
+    // 表单验证
+    let isValid = true;
+    
+    // 用户名验证
+    if (username.length < 3 || username.length > 20) {
+        document.getElementById('username-error').textContent = '用户名长度需在3-20个字符之间';
+        isValid = false;
+    }
+    
+    // 密码验证
+    if (password.length < 6) {
+        document.getElementById('password-error').textContent = '密码长度至少6位';
+        isValid = false;
+    } else if (!/(?=.*[A-Za-z])(?=.*\d)/.test(password)) {
+        document.getElementById('password-error').textContent = '密码必须包含字母和数字';
+        isValid = false;
+    }
+    
+    // 确认密码验证
+    if (password !== confirmPassword) {
+        document.getElementById('confirm-error').textContent = '两次输入的密码不一致';
+        isValid = false;
+    }
+    
+    // 协议验证
+    if (!agreement) {
+        document.getElementById('agreement-error').textContent = '请阅读并同意用户服务协议';
+        isValid = false;
+    }
+    
+    if (!isValid) return;
+    
+    // 显示加载状态
+    const submitBtn = this.querySelector('button[type="submit"]');
+    const originalText = submitBtn.innerHTML;
+    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 注册中...';
+    submitBtn.disabled = true;
+    
+    try {
+        const response = await fetch('/api/register', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ username, password })
+        });
+        
+        const result = await response.json();
+        
+        if (result.success) {
+            // 注册成功
+            submitBtn.innerHTML = '<i class="fas fa-check"></i> 注册成功';
+             const successMsg = document.createElement('div');
+            successMsg.className = 'flash flash-success';
+            successMsg.innerHTML = `
+                <i class="fas fa-check-circle"></i>
+                注册成功！系统已自动为您登录，正在跳转...
+            `;
+    document.querySelector('.auth-card').prepend(successMsg);
+            setTimeout(() => {
+                window.location.href = '/';
+            }, 2000);
+        } else {
+            // 注册失败
+            submitBtn.innerHTML = originalText;
+            submitBtn.disabled = false;
+            
+            const msg = result.message;
+            if (msg.includes('用户名') || msg.includes('唯一') || msg.includes('长度')) {
+                document.getElementById('username-error').textContent = msg;
+            } else if (msg.includes('密码') || msg.includes('字母') || msg.includes('数字')) {
+                document.getElementById('password-error').textContent = msg;
+            } else {
+                alert(msg);
+            }
+        }
+    } catch (error) {
+        submitBtn.innerHTML = originalText;
+        submitBtn.disabled = false;
+        document.getElementById('username-error').textContent = '网络错误，请稍后重试';
+        console.error('注册错误:', error);
+    }
+});
+</script>
+{% endblock %}

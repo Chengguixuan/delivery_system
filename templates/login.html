@@ -1,0 +1,128 @@
+{% extends "layout.html" %}
+
+{% block title %}登录 - 校园跑腿系统{% endblock %}
+
+{% block content %}
+<div class="auth-container">
+    <div class="auth-card">
+        <h2><i class="fas fa-sign-in-alt"></i> 用户登录</h2>
+        <p class="auth-subtitle">请输入您的用户名和密码</p>
+        
+        <form id="loginForm" class="auth-form">
+            <div class="form-group">
+                <label for="username">
+                    <i class="fas fa-user"></i> 用户名
+                </label>
+                <input type="text" id="username" name="username" required 
+                       placeholder="请输入用户名"
+                       autocomplete="username">
+                <div class="form-error" id="username-error"></div>
+            </div>
+            
+            <div class="form-group">
+                <label for="password">
+                    <i class="fas fa-lock"></i> 密码
+                </label>
+                <input type="password" id="password" name="password" required 
+                       placeholder="请输入密码"
+                       autocomplete="current-password">
+                <div class="form-error" id="password-error"></div>
+            </div>
+            
+            <button type="submit" class="btn-primary btn-block">
+                <i class="fas fa-sign-in-alt"></i> 登录
+            </button>
+            
+        </form>
+        
+        <div class="auth-links">
+            <p>还没有账号？ <a href="{{ url_for('show_register') }}">立即注册</a></p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById('loginForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    
+    const username = document.getElementById('username').value.trim();
+    const password = document.getElementById('password').value;
+    
+    // 清除之前的错误信息
+    document.querySelectorAll('.form-error').forEach(el => el.textContent = '');
+    
+    // 简单的前端验证
+    if (!username) {
+        document.getElementById('username-error').textContent = '请输入用户名';
+        return;
+    }
+    
+    if (!password) {
+        document.getElementById('password-error').textContent = '请输入密码';
+        return;
+    }
+    
+    // 显示加载状态
+    const submitBtn = this.querySelector('button[type="submit"]');
+    const originalText = submitBtn.innerHTML;
+    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 登录中...';
+    submitBtn.disabled = true;
+    
+    try {
+        const response = await fetch('/api/login', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ username, password })
+        });
+        
+        const result = await response.json();
+        
+        if (result.success) {
+            // 登录成功，显示成功消息
+            submitBtn.innerHTML = '<i class="fas fa-check"></i> 登录成功';
+            const successDiv = document.createElement('div');
+            successDiv.className = 'alert alert-success';
+            successDiv.innerHTML = `
+                <i class="fas fa-check-circle"></i>
+                <strong>登录成功！</strong> 欢迎回来，${username}！
+            `;
+            document.querySelector('.auth-form').prepend(successDiv);
+            setTimeout(() => {
+                window.location.href = '/';
+            }, 2000);
+        } else {
+            // 登录失败
+            submitBtn.innerHTML = originalText;
+            submitBtn.disabled = false;
+            let errorElement = document.getElementById('password-error');
+            if (result.message.includes('封禁')) {
+                // 封禁提示可以更突出
+                errorElement = document.getElementById('username-error');
+                errorElement.innerHTML = `<i class="fas fa-ban"></i> ${result.message}`;
+                errorElement.style.color = '#dc3545';
+                errorElement.style.fontWeight = 'bold';
+            } else {
+                // 普通错误
+                errorElement.textContent = result.message || '用户名或密码错误';
+            }
+        }
+    } catch (error) {
+        submitBtn.innerHTML = originalText;
+        submitBtn.disabled = false;
+        document.getElementById('password-error').textContent = '网络错误，请稍后重试';
+        console.error('登录错误:', error);
+    }
+});
+
+// 按Enter键快速提交
+document.getElementById('password').addEventListener('keypress', function(e) {
+    if (e.key === 'Enter') {
+        document.getElementById('loginForm').dispatchEvent(new Event('submit'));
+    }
+});
+</script>
+{% endblock %}
