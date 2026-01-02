@@ -2,6 +2,48 @@
 
 {% block title %}仪表板{% endblock %}
 
+{% block styles %}
+<style>
+/* ===== 仪表板特有样式 ===== */
+.row {
+    display: flex;
+    gap: 20px;
+    margin-top: 20px;
+}
+
+@media (max-width: 768px) {
+    .row {
+        flex-direction: column;
+    }
+}
+
+/* 公告样式增强 */
+.alert {
+    margin-bottom: 15px;
+    border-left-width: 4px;
+}
+
+.alert-info {
+    border-left-color: #3498db;
+}
+
+.alert-warning {
+    border-left-color: #f39c12;
+}
+
+/* 快速操作按钮增强 */
+.btn-block {
+    justify-content: flex-start;
+    padding-left: 25px;
+}
+
+.btn-block i {
+    width: 20px;
+    text-align: center;
+}
+</style>
+{% endblock %}
+
 {% block content %}
     <div class="admin-header">
         <h1><i class="fas fa-tachometer-alt"></i> 管理员仪表板</h1>
@@ -75,21 +117,141 @@
             <div class="alert alert-warning">
                 <strong>维护通知：</strong>系统将于每周日凌晨2:00-4:00进行维护。
             </div>
+            <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid #eee;">
+                <h4><i class="fas fa-lightbulb"></i> 操作建议</h4>
+                <ul style="margin: 10px 0 0 20px; color: #555;">
+                    <li>每日检查待处理投诉，及时仲裁纠纷</li>
+                    <li>关注用户信用分，对违规行为进行处罚</li>
+                    <li>监控异常交易，防止欺诈行为</li>
+                    <li>定期备份系统数据，确保数据安全</li>
+                </ul>
+            </div>
         </div>
         
         <div class="admin-card" style="flex: 1;">
-            <h3><i class="fas fa-quick-action"></i> 快速操作</h3>
+            <h3><i class="fas fa-bolt"></i> 快速操作</h3>
             <div style="display: flex; flex-direction: column; gap: 10px;">
                 <a href="{{ url_for('admin_complaints') }}" class="btn btn-warning btn-block">
                     <i class="fas fa-exclamation-triangle"></i> 处理投诉
+                    {% if complaint_tasks > 0 %}
+                    <span style="margin-left: auto; background: white; color: #e74c3c; padding: 2px 8px; border-radius: 10px; font-size: 0.8em;">
+                        {{ complaint_tasks }}
+                    </span>
+                    {% endif %}
                 </a>
                 <a href="{{ url_for('admin_users') }}" class="btn btn-primary btn-block">
-                    <i class="fas fa-user-plus"></i> 管理用户
+                    <i class="fas fa-user-cog"></i> 管理用户
+                    <span style="margin-left: auto; background: white; color: #3498db; padding: 2px 8px; border-radius: 10px; font-size: 0.8em;">
+                        {{ total_users }}
+                    </span>
                 </a>
-                <a href="{{ url_for('admin_transactions') }}" class="btn btn-success btn-block">
-                    <i class="fas fa-search-dollar"></i> 查看交易
+                <a href="{{ url_for('admin_tasks') }}" class="btn btn-success btn-block">
+                    <i class="fas fa-tasks"></i> 任务管理
+                    <span style="margin-left: auto; background: white; color: #27ae60; padding: 2px 8px; border-radius: 10px; font-size: 0.8em;">
+                        {{ today_tasks }}
+                    </span>
                 </a>
+                <a href="{{ url_for('admin_transactions') }}" class="btn btn-info btn-block">
+                    <i class="fas fa-exchange-alt"></i> 交易记录
+                </a>
+                <a href="{{ url_for('task_hall') }}" class="btn btn-secondary btn-block">
+                    <i class="fas fa-external-link-alt"></i> 返回前台
+                </a>
+            </div>
+            
+            <div style="margin-top: 25px; padding-top: 20px; border-top: 1px solid #eee;">
+                <h4><i class="fas fa-history"></i> 最近活动</h4>
+                <div style="font-size: 0.9em; color: #666; margin-top: 10px;">
+                    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
+                        <i class="fas fa-circle" style="color: #27ae60; font-size: 0.6em;"></i>
+                        <span>今日新增任务: {{ today_tasks }}个</span>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
+                        <i class="fas fa-circle" style="color: #e74c3c; font-size: 0.6em;"></i>
+                        <span>待处理投诉: {{ complaint_tasks }}个</span>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <i class="fas fa-circle" style="color: #3498db; font-size: 0.6em;"></i>
+                        <span>完成率: {{ (completed_tasks/total_tasks*100 if total_tasks > 0 else 0)|round(1) }}%</span>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// 仪表板特定JavaScript
+document.addEventListener('DOMContentLoaded', function() {
+    // 可以添加一些交互效果
+    const statCards = document.querySelectorAll('.stat-card');
+    statCards.forEach(card => {
+        card.addEventListener('click', function() {
+            // 添加点击反馈
+            this.style.transform = 'scale(0.98)';
+            setTimeout(() => {
+                this.style.transform = '';
+            }, 150);
+        });
+    });
+    
+    // 自动更新数据（如果需要）
+    // setInterval(updateDashboardStats, 30000); // 每30秒更新一次
+});
+
+// 更新仪表板统计数据
+async function updateDashboardStats() {
+    try {
+        const response = await fetch('/api/admin/dashboard_stats');
+        if (response.ok) {
+            const data = await response.json();
+            // 更新页面上的统计数据
+            updateStat('total_users', data.total_users);
+            updateStat('banned_users', data.banned_users);
+            updateStat('total_tasks', data.total_tasks);
+            updateStat('completed_tasks', data.completed_tasks);
+            updateStat('complaint_tasks', data.complaint_tasks);
+            updateStat('total_balance', `¥${data.total_balance.toFixed(2)}`);
+            updateStat('today_tasks', data.today_tasks);
+            
+            // 更新按钮上的徽章
+            updateButtonBadges(data);
+        }
+    } catch (error) {
+        console.error('更新仪表板数据失败:', error);
+    }
+}
+
+function updateStat(statName, value) {
+    const elements = document.querySelectorAll(`[data-stat="${statName}"]`);
+    elements.forEach(el => {
+        if (el.classList.contains('stat-number')) {
+            el.textContent = value;
+        } else if (el.classList.contains('badge')) {
+            el.textContent = value;
+        }
+    });
+}
+
+function updateButtonBadges(data) {
+    // 更新投诉按钮徽章
+    const complaintBtn = document.querySelector('a[href*="admin_complaints"] .badge');
+    if (complaintBtn && data.complaint_tasks > 0) {
+        complaintBtn.textContent = data.complaint_tasks;
+    }
+    
+    // 更新用户按钮徽章
+    const userBtn = document.querySelector('a[href*="admin_users"] .badge');
+    if (userBtn) {
+        userBtn.textContent = data.total_users;
+    }
+    
+    // 更新任务按钮徽章
+    const taskBtn = document.querySelector('a[href*="admin_tasks"] .badge');
+    if (taskBtn) {
+        taskBtn.textContent = data.today_tasks;
+    }
+}
+</script>
 {% endblock %}

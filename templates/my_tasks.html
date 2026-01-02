@@ -2,543 +2,755 @@
 
 {% block title %}我的任务 - 校园跑腿系统{% endblock %}
 
-{% block content %}
-<div class="my-tasks-container">
-    <h1><i class="fas fa-tasks"></i> 我的任务</h1>
-    
-    <div class="tasks-tabs">
-        <button class="tab-btn active" onclick="showTab('published')">我发布的任务</button>
-        <button class="tab-btn" onclick="showTab('accepted')">我接取的任务</button>
-    </div>
-    
-    <!-- 我发布的任务部分 -->
-    <div id="published-tab" class="tab-content active">
-        <div class="tasks-list">
-            {% if published_tasks %}
-                {% for task in published_tasks %}
-                <div class="task-item" data-task-id="{{ task.id }}">
-                    <div class="task-item-header">
-                        <h3>{{ task.title }}</h3>
-                        <span class="task-price">￥{{ "%.2f"|format(task.price) }}</span>
-                    </div>
-                    
-                    <div class="task-item-info">
-                        <p><i class="fas fa-map-marker-alt"></i> {{ task.location_from }} → {{ task.location_to }}</p>
-                        
-                        <!-- 简化状态显示 -->
-                        <p><i class="fas fa-clock"></i> 状态：
-                            <span class="task-status status-{{ task.status }}">
-                                {{ task.status_display }}
-                            </span>
-                        </p>
-                        
-                        {% if task.acceptor_name %}
-                        <p><i class="fas fa-user"></i> 接取者：{{ task.acceptor_name }}</p>
-                        {% endif %}
-                        
-                        <!-- 时间显示可以使用格式化后的（如果有） -->
-                        {% if task.deadline_display %}
-                        <p><i class="fas fa-hourglass-end"></i> 截止：{{ task.deadline_display }}</p>
-                        {% endif %}
-                        
-                        <div class="task-actions">
-                            <!-- 已发布但无人接取：撤销任务 -->
-                            {% if task.status == 'pending' %}
-                            <button class="btn-warning btn-sm" onclick="cancelPublishedTask({{ task.id }})">
-                                <i class="fas fa-ban"></i> 撤销任务
-                            </button>
-                            
-                            <!-- 已发布且有人接取但未开始：可以取消（扣信用分） -->
-                            {% elif task.status == 'accepted' %}
-                            <button class="btn-danger btn-sm" onclick="cancelByPublisher({{ task.id }})">
-                                <i class="fas fa-times"></i> 取消任务
-                            </button>
-                            
-                            <!-- 等待确认完成：可以确认或投诉 -->
-                            {% elif task.status == 'waiting_confirm' %}
-                            <button class="btn-primary btn-sm" onclick="confirmTask({{ task.id }})">
-                                <i class="fas fa-check"></i> 确认完成
-                            </button>
-                            <button class="btn-warning btn-sm" onclick="fileComplaint({{ task.id }})">
-                                <i class="fas fa-exclamation-triangle"></i> 投诉
-                            </button>
-                            {% endif %}
-                            
-                            <button class="btn-secondary btn-sm" onclick="showTaskDetails({{ task.id }})">
-                                <i class="fas fa-info-circle"></i> 详情
-                            </button>
-                        </div>
-                    </div>
-                </div>
-                {% endfor %}
-            {% else %}
-                <div class="no-tasks">
-                    <i class="fas fa-inbox fa-3x"></i>
-                    <p>您还没有发布过任务</p>
-                    <a href="{{ url_for('create_task_page') }}" class="btn-primary">去发布任务</a>
-                </div>
-            {% endif %}
-        </div>
-    </div>
-    
-    <!-- 我接取的任务 -->
-    <div id="accepted-tab" class="tab-content">
-        <div class="tasks-list">
-            {% if accepted_tasks %}
-                {% for task in accepted_tasks %}
-                <div class="task-item" data-task-id="{{ task.id }}">
-                    <div class="task-item-header">
-                        <h3>{{ task.title }}</h3>
-                        <span class="task-price">￥{{ "%.2f"|format(task.price) }}</span>
-                    </div>
-                    
-                    <div class="task-item-info">
-                        <p><i class="fas fa-map-marker-alt"></i> {{ task.location_from }} → {{ task.location_to }}</p>
-                        <p><i class="fas fa-user"></i> 发布者：{{ task.publisher_name }}</p>
-                        
-                        <!-- 简化状态显示 -->
-                        <p><i class="fas fa-clock"></i> 状态：
-                            <span class="task-status status-{{ task.status }}">
-                                {{ task.status_display }}
-                            </span>
-                        </p>
-                        
-                        <!-- 添加时间显示 -->
-                        {% if task.deadline_display or task.deadline %}
-                        <p><i class="fas fa-hourglass-end"></i> 截止：{{ task.deadline_display or task.deadline }}</p>
-                        {% endif %}
-                        
-                        <p><i class="fas fa-calendar"></i> 发布时间：{{ task.created_at_display or task.created_at }}</p>
-                        
-                        <div class="task-actions">
-                            {% if task.status == 'accepted' %}
-                            <button class="btn-primary btn-sm" onclick="startTask({{ task.id }})">
-                                <i class="fas fa-play"></i> 开始任务
-                            </button>
-                            <button class="btn-danger btn-sm" onclick="cancelByAcceptor({{ task.id }})">
-                                <i class="fas fa-running"></i> 放弃任务
-                            </button>
-                            {% elif task.status == 'in_progress' %}
-                            <button class="btn-success btn-sm" onclick="showCompleteForm({{ task.id }})">
-                                <i class="fas fa-check-circle"></i> 完成任务
-                            </button>
-                            {% endif %}
-                            
-                            <button class="btn-secondary btn-sm" onclick="showTaskDetails({{ task.id }})">
-                                <i class="fas fa-info-circle"></i> 详情
-                            </button>
-                        </div>
-                    </div>
-                </div>
-                {% endfor %}
-            {% else %}
-                <div class="no-tasks">
-                    <i class="fas fa-hands-helping fa-3x"></i>
-                    <p>您还没有接取过任务</p>
-                    <a href="{{ url_for('task_hall') }}" class="btn-primary">去任务大厅</a>
-                </div>
-            {% endif %}
-        </div>
-    </div>
-</div>
-
-<!-- 完成任务模态框 -->
-<div id="completeModal" class="modal">
-    <div class="modal-content">
-        <span class="close-modal" onclick="closeCompleteModal()">&times;</span>
-        <h3><i class="fas fa-check-circle"></i> 完成任务</h3>
-        <form id="completeForm">
-            <div class="form-group">
-                <label for="proof_text">完成凭证描述</label>
-                <textarea id="proof_text" name="proof_text" rows="4" 
-                          placeholder="请描述任务完成情况，或上传图片作为凭证"></textarea>
-            </div>
-            <div class="form-group">
-                <label for="proof_image">上传图片（可选）</label>
-                <input type="file" id="proof_image" name="proof_image" accept="image/*">
-                <div class="form-hint">支持JPG、PNG格式，大小不超过5MB</div>
-            </div>
-            <button type="submit" class="btn-primary btn-block">提交完成凭证</button>
-        </form>
-    </div>
-</div>
-
-<!-- 任务详情模态框 -->
-<div id="taskDetailModal" class="modal" style="display: none;">
-    <div class="modal-content task-modal">
-        <span class="close-modal" onclick="closeTaskModal()">&times;</span>
-        <div id="taskDetailContent">
-            <!-- 动态加载内容 -->
-        </div>
-    </div>
-</div>
-
+{% block styles %}
 <style>
-/* 模态框样式 */
-.modal {
-    display: none;
-    position: fixed;
-    z-index: 1000;
-    left: 0;
-    top: 0;
-    width: 100%;
-    height: 100%;
-    background-color: rgba(0,0,0,0.5);
+/* ===== 我的任务页面特有样式 ===== */
+.my-tasks-container {
+    padding: 40px 20px;
+    max-width: 1000px;
+    margin: 0 auto;
 }
 
-.modal-content {
-    background-color: white;
-    margin: 5% auto;
-    padding: 20px;
-    border-radius: 8px;
-    width: 80%;
-    max-width: 600px;
-    max-height: 80vh;
-    overflow-y: auto;
-}
-
-.task-modal {
-    width: 90%;
-    max-width: 500px;
-}
-
-.close-modal {
-    float: right;
-    font-size: 28px;
-    font-weight: bold;
-    cursor: pointer;
-    color: #666;
-}
-
-.close-modal:hover {
-    color: #000;
-}
-
-.task-detail-section {
-    margin-bottom: 20px;
-}
-
-.task-detail-section h3 {
-    margin-bottom: 10px;
+.my-tasks-container h1 {
     color: #333;
-    border-bottom: 2px solid #4CAF50;
-    padding-bottom: 5px;
-}
-
-.task-info-grid {
-    display: grid;
-    grid-template-columns: 100px 1fr;
+    margin-bottom: 30px;
+    display: flex;
+    align-items: center;
     gap: 10px;
-    margin-bottom: 15px;
 }
 
-.task-info-label {
-    font-weight: bold;
+.tasks-tabs {
+    display: flex;
+    border-bottom: 2px solid #e1e5eb;
+    margin-bottom: 30px;
+}
+
+.tab-btn {
+    padding: 12px 30px;
+    background: none;
+    border: none;
+    font-size: 1rem;
+    font-weight: 600;
     color: #666;
+    cursor: pointer;
+    position: relative;
+    transition: all 0.3s;
 }
 
-.task-description-box {
-    background: #f8f9fa;
-    padding: 15px;
-    border-radius: 5px;
-    border-left: 4px solid #4CAF50;
+.tab-btn:hover {
+    color: #667eea;
+}
+
+.tab-btn.active {
+    color: #667eea;
+}
+
+.tab-btn.active::after {
+    content: '';
+    position: absolute;
+    bottom: -2px;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+
+.tab-content {
+    display: none;
+}
+
+.tab-content.active {
+    display: block;
+}
+
+.tasks-list {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.task-item {
+    background: white;
+    border-radius: 12px;
+    padding: 25px;
+    box-shadow: 0 3px 15px rgba(0,0,0,0.08);
+    transition: transform 0.3s;
+}
+
+.task-item:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 5px 20px rgba(0,0,0,0.12);
+}
+
+.task-item-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 15px;
+    padding-bottom: 15px;
+    border-bottom: 1px solid #eee;
+}
+
+.task-item-header h3 {
+    font-size: 1.2rem;
+    color: #333;
+    flex: 1;
+    margin-right: 15px;
+}
+
+.task-price {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    padding: 6px 15px;
+    border-radius: 20px;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+.task-item-info p {
+    margin-bottom: 10px;
+    color: #666;
+    font-size: 0.95rem;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.task-item-info i {
+    color: #667eea;
+    min-width: 16px;
+}
+
+.task-status {
+    padding: 4px 10px;
+    border-radius: 12px;
+    font-size: 0.85rem;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.status-pending {
+    background: #fff3cd;
+    color: #856404;
+}
+
+.status-accepted {
+    background: #d1ecf1;
+    color: #0c5460;
+}
+
+.status-in_progress {
+    background: #d4edda;
+    color: #155724;
+}
+
+.status-waiting_confirm {
+    background: #fff3cd;
+    color: #856404;
+}
+
+.status-completed {
+    background: #d4edda;
+    color: #155724;
+}
+
+.status-complaint {
+    background: #f8d7da;
+    color: #721c24;
 }
 
 .task-actions {
     margin-top: 20px;
-    text-align: center;
+    padding-top: 20px;
+    border-top: 1px solid #eee;
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
 }
 
-/* 任务状态提示样式 */
-.task-hint {
-    background: #f8f9fa;
-    padding: 8px 12px;
-    border-radius: 4px;
-    border-left: 3px solid;
-    font-size: 0.9em;
-    margin: 10px 0;
+.btn-sm {
+    padding: 8px 16px;
+    font-size: 0.9rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
 }
 
-.task-hint i {
-    margin-right: 5px;
-}
-
-/* 按钮状态样式 */
 .btn-warning {
-    background-color: #ffc107;
-    border-color: #ffc107;
-    color: #212529;
+    background: #f39c12;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: 500;
+    transition: all 0.3s;
 }
 
 .btn-warning:hover {
-    background-color: #e0a800;
-    border-color: #d39e00;
+    background: #e67e22;
+    transform: translateY(-1px);
+}
+
+.btn-success {
+    background: #27ae60;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: 500;
+    transition: all 0.3s;
+}
+
+.btn-success:hover {
+    background: #229954;
+    transform: translateY(-1px);
+}
+
+/* 完成任务模态框特定样式 */
+.complete-form textarea {
+    width: 100%;
+    padding: 12px;
+    border: 2px solid #e1e5eb;
+    border-radius: 8px;
+    font-size: 1rem;
+    resize: vertical;
+    min-height: 100px;
+    font-family: inherit;
+    margin-bottom: 15px;
+}
+
+.complete-form textarea:focus {
+    outline: none;
+    border-color: #667eea;
+}
+
+.complete-form input[type="file"] {
+    width: 100%;
+    padding: 10px;
+    border: 2px dashed #e1e5eb;
+    border-radius: 8px;
+    background: #f8f9fa;
+    margin-bottom: 15px;
+}
+
+/* 空状态提示 */
+.no-tasks {
+    text-align: center;
+    padding: 60px 20px;
+    background: white;
+    border-radius: 15px;
+    box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+    margin-top: 30px;
+}
+
+.no-tasks i {
+    font-size: 4rem;
+    color: #ddd;
+    margin-bottom: 20px;
+}
+
+.no-tasks h3 {
+    font-size: 1.5rem;
+    color: #666;
+    margin-bottom: 10px;
+}
+
+.no-tasks p {
+    color: #888;
+    font-size: 1rem;
+    margin-bottom: 25px;
+}
+
+/* 响应式调整 */
+@media (max-width: 768px) {
+    .tasks-tabs {
+        flex-direction: column;
+    }
+    
+    .tab-btn {
+        width: 100%;
+        text-align: center;
+    }
+    
+    .task-item-header {
+        flex-direction: column;
+        gap: 10px;
+    }
+    
+    .task-price {
+        align-self: flex-start;
+    }
+    
+    .task-actions {
+        justify-content: center;
+    }
+    
+    .btn-sm {
+        flex: 1;
+        min-width: 120px;
+        justify-content: center;
+    }
 }
 </style>
 {% endblock %}
 
+{% block content %}
+<div class="my-tasks-container">
+    <h1><i class="fas fa-clipboard-list"></i> 我的任务</h1>
+    
+    <div class="tasks-tabs">
+        <button class="tab-btn active" data-tab="published">我发布的任务</button>
+        <button class="tab-btn" data-tab="accepted">我接取的任务</button>
+    </div>
+    
+    <!-- 我发布的任务 -->
+    <div id="published-tab" class="tab-content active">
+        {% if published_tasks %}
+        <div class="tasks-list">
+            {% for task in published_tasks %}
+            <div class="task-item" data-task-id="{{ task.id }}">
+                <div class="task-item-header">
+                    <h3>{{ task.title }}</h3>
+                    <div class="task-price">¥{{ task.price }}</div>
+                </div>
+                
+                <div class="task-item-info">
+                    <p>
+                        <i class="fas fa-map-marker-alt"></i>
+                        <strong>取件地：</strong> {{ task.location_from }}
+                    </p>
+                    <p>
+                        <i class="fas fa-map-marker-alt"></i>
+                        <strong>送件地：</strong> {{ task.location_to }}
+                    </p>
+                    <p>
+                        <i class="fas fa-clock"></i>
+                        <strong>截止时间：</strong> {{ task.deadline }}
+                    </p>
+                    <p>
+                        <i class="fas fa-user"></i>
+                        <strong>状态：</strong> 
+                        <span class="task-status status-{{ task.status }}">
+                            {{ task.status_display }}
+                        </span>
+                    </p>
+                </div>
+                
+                <div class="task-actions">
+                    {% if task.status == 'pending' %}
+                    <button class="btn-primary btn-sm cancel-btn" data-task-id="{{ task.id }}">
+                        <i class="fas fa-times"></i> 取消任务
+                    </button>
+                    {% elif task.status == 'waiting_confirm' %}
+                    <button class="btn-success btn-sm confirm-btn" data-task-id="{{ task.id }}">
+                        <i class="fas fa-check"></i> 确认完成
+                    </button>
+                    <button class="btn-warning btn-sm complaint-btn" data-task-id="{{ task.id }}">
+                        <i class="fas fa-exclamation-triangle"></i> 投诉
+                    </button>
+                    {% elif task.status == 'complaint' %}
+                    <button class="btn-warning btn-sm" disabled>
+                        <i class="fas fa-gavel"></i> 投诉处理中
+                    </button>
+                    {% endif %}
+                    
+                    <button class="btn-secondary btn-sm view-details-btn" data-task-id="{{ task.id }}">
+                        <i class="fas fa-eye"></i> 查看详情
+                    </button>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="no-tasks">
+            <i class="fas fa-inbox"></i>
+            <h3>暂无发布的任务</h3>
+            <p>您还没有发布过任何任务</p>
+            <a href="{{ url_for('create_task_page') }}" class="btn-primary">
+                <i class="fas fa-plus-circle"></i> 去发布任务
+            </a>
+        </div>
+        {% endif %}
+    </div>
+    
+    <!-- 我接取的任务 -->
+    <div id="accepted-tab" class="tab-content">
+        {% if accepted_tasks %}
+        <div class="tasks-list">
+            {% for task in accepted_tasks %}
+            <div class="task-item" data-task-id="{{ task.id }}">
+                <div class="task-item-header">
+                    <h3>{{ task.title }}</h3>
+                    <div class="task-price">¥{{ task.price }}</div>
+                </div>
+                
+                <div class="task-item-info">
+                    <p>
+                        <i class="fas fa-user"></i>
+                        <strong>发布者：</strong> {{ task.publisher_name }}
+                    </p>
+                    <p>
+                        <i class="fas fa-map-marker-alt"></i>
+                        <strong>取件地：</strong> {{ task.location_from }}
+                    </p>
+                    <p>
+                        <i class="fas fa-map-marker-alt"></i>
+                        <strong>送件地：</strong> {{ task.location_to }}
+                    </p>
+                    <p>
+                        <i class="fas fa-clock"></i>
+                        <strong>截止时间：</strong> {{ task.deadline }}
+                    </p>
+                    <p>
+                        <i class="fas fa-check-circle"></i>
+                        <strong>状态：</strong> 
+                        <span class="task-status status-{{ task.status }}">
+                            {{ task.status_display }}
+                        </span>
+                    </p>
+                </div>
+                
+                <div class="task-actions">
+                    {% if task.status == 'accepted' %}
+                    <button class="btn-success btn-sm start-btn" data-task-id="{{ task.id }}">
+                        <i class="fas fa-play"></i> 开始执行
+                    </button>
+                    <button class="btn-warning btn-sm giveup-btn" data-task-id="{{ task.id }}">
+                        <i class="fas fa-hand-paper"></i> 放弃任务
+                    </button>
+                    {% elif task.status == 'in_progress' %}
+                    <button class="btn-success btn-sm complete-trigger-btn" data-task-id="{{ task.id }}">
+                        <i class="fas fa-flag-checkered"></i> 完成任务
+                    </button>
+                    {% endif %}
+                    
+                    <button class="btn-secondary btn-sm view-details-btn" data-task-id="{{ task.id }}">
+                        <i class="fas fa-eye"></i> 查看详情
+                    </button>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="no-tasks">
+            <i class="fas fa-tasks"></i>
+            <h3>暂无接取的任务</h3>
+            <p>您还没有接取过任何任务</p>
+            <a href="{{ url_for('task_hall') }}" class="btn-primary">
+                <i class="fas fa-search"></i> 去任务大厅看看
+            </a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- 完成任务模态框 -->
+<div id="completeModal" class="modal" style="display: none;">
+    <div class="modal-content">
+        <h3><i class="fas fa-flag-checkered"></i> 完成任务</h3>
+        <p>请提供任务完成凭证（可选）：</p>
+        
+        <form id="completeForm" class="complete-form">
+            <input type="hidden" id="complete-task-id">
+            
+            <div class="form-group">
+                <label>完成说明：</label>
+                <textarea id="proof_text" placeholder="请简要描述任务完成情况..."></textarea>
+            </div>
+            
+            <div class="form-group">
+                <label>上传凭证图片：</label>
+                <input type="file" id="proof_image" accept="image/*">
+            </div>
+            
+            <div class="form-actions">
+                <button type="submit" class="btn-primary">
+                    <i class="fas fa-check"></i> 确认完成
+                </button>
+                <button type="button" class="btn-secondary" onclick="closeModal('completeModal')">
+                    <i class="fas fa-times"></i> 取消
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- 投诉模态框 -->
+<div id="complaintModal" class="modal" style="display: none;">
+    <div class="modal-content">
+        <h3><i class="fas fa-exclamation-triangle"></i> 提交投诉</h3>
+        <p>请详细描述您遇到的问题：</p>
+        
+        <form id="complaintForm">
+            <input type="hidden" id="complaint-task-id">
+            
+            <div class="form-group">
+                <textarea id="complaint_reason" required 
+                          placeholder="请详细描述问题，以便我们快速处理..." 
+                          rows="5"></textarea>
+            </div>
+            
+            <div class="form-actions">
+                <button type="submit" class="btn-primary">
+                    <i class="fas fa-paper-plane"></i> 提交投诉
+                </button>
+                <button type="button" class="btn-secondary" onclick="closeModal('complaintModal')">
+                    <i class="fas fa-times"></i> 取消
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
 {% block scripts %}
 <script>
-let currentTaskId = null;
-
-// 标签页切换
-function showTab(tabName) {
-    document.querySelectorAll('.tab-content').forEach(tab => {
-        tab.classList.remove('active');
-    });
-    document.querySelectorAll('.tab-btn').forEach(btn => {
-        btn.classList.remove('active');
-    });
-    
-    document.getElementById(`${tabName}-tab`).classList.add('active');
-    document.querySelector(`[onclick="showTab('${tabName}')"]`).classList.add('active');
-}
-
-// 撤销已发布但未被接取的任务
-async function cancelPublishedTask(taskId) {
-    if (!confirm('确定要撤销这个已发布的任务吗？撤销后任务将从任务大厅移除，不会有任何惩罚。')) return;
-    
-    try {
-        const response = await fetch(`/api/task/${taskId}/revoke`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' }
-        });
+// 选项卡切换
+document.querySelectorAll('.tab-btn').forEach(button => {
+    button.addEventListener('click', function() {
+        // 更新按钮状态
+        document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+        this.classList.add('active');
         
-        const result = await response.json();
-        alert(result.message);
-        if (result.success) {
-            window.location.reload();
-        }
-    } catch (error) {
-        alert('网络错误，请稍后重试');
-    }
-}
+        // 显示对应内容
+        document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+        const tabId = this.getAttribute('data-tab');
+        document.getElementById(`${tabId}-tab`).classList.add('active');
+    });
+});
 
-// 开始任务
-async function startTask(taskId) {
-    if (!confirm('确定要开始执行这个任务吗？开始后发布者将不能取消订单。')) return;
-    
-    try {
-        const response = await fetch(`/api/task/${taskId}/start`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' }
+// 查看详情按钮事件
+document.addEventListener('DOMContentLoaded', function() {
+    // 查看详情按钮
+    document.querySelectorAll('.view-details-btn').forEach(button => {
+        button.addEventListener('click', function() {
+            const taskId = this.getAttribute('data-task-id');
+            showTaskDetails(taskId);
         });
-        
-        const result = await response.json();
-        alert(result.message);
-        if (result.success) {
-            window.location.reload();
-        }
-    } catch (error) {
-        alert('网络错误，请稍后重试');
-    }
-}
+    });
+    
+    // 取消任务按钮
+    document.querySelectorAll('.cancel-btn').forEach(button => {
+        button.addEventListener('click', function() {
+            const taskId = this.getAttribute('data-task-id');
+            cancelTask(taskId);
+        });
+    });
+    
+    // 确认完成按钮
+    document.querySelectorAll('.confirm-btn').forEach(button => {
+        button.addEventListener('click', function() {
+            const taskId = this.getAttribute('data-task-id');
+            confirmCompletion(taskId);
+        });
+    });
+    
+    // 投诉按钮
+    document.querySelectorAll('.complaint-btn').forEach(button => {
+        button.addEventListener('click', function() {
+            const taskId = this.getAttribute('data-task-id');
+            showComplaintModal(taskId);
+        });
+    });
+    
+    // 开始执行按钮
+    document.querySelectorAll('.start-btn').forEach(button => {
+        button.addEventListener('click', function() {
+            const taskId = this.getAttribute('data-task-id');
+            startTask(taskId);
+        });
+    });
+    
+    // 放弃任务按钮
+    document.querySelectorAll('.giveup-btn').forEach(button => {
+        button.addEventListener('click', function() {
+            const taskId = this.getAttribute('data-task-id');
+            giveUpTask(taskId);
+        });
+    });
+    
+    // 完成任务按钮（触发模态框）
+    document.querySelectorAll('.complete-trigger-btn').forEach(button => {
+        button.addEventListener('click', function() {
+            const taskId = this.getAttribute('data-task-id');
+            showCompleteModal(taskId);
+        });
+    });
+});
 
-// 显示完成任务表单
-function showCompleteForm(taskId) {
-    currentTaskId = taskId;
+// 显示完成任务模态框
+function showCompleteModal(taskId) {
+    document.getElementById('complete-task-id').value = taskId;
     document.getElementById('completeModal').style.display = 'block';
 }
 
-// 关闭完成任务模态框
-function closeCompleteModal() {
-    document.getElementById('completeModal').style.display = 'none';
-    currentTaskId = null;
-}
-
-// 提交完成任务 - 最终修复版
+// 提交完成任务
 document.getElementById('completeForm').addEventListener('submit', async function(e) {
     e.preventDefault();
     
-    // 1. 获取用户输入
-    const proofText = document.getElementById('proof_text').value.trim();
-    const proofImageInput = document.getElementById('proof_image');
+    const taskId = document.getElementById('complete-task-id').value;
+    const proofText = document.getElementById('proof_text').value;
+    const proofImage = document.getElementById('proof_image').files[0];
     
-    // 2. 验证至少有一项凭证
-    if (!proofText && (!proofImageInput || proofImageInput.files.length === 0)) {
-        alert('请至少提供文字描述或图片中的一项');
-        return;
-    }
-    
-    // 3. 【关键修复】从全局变量 currentTaskId 获取任务ID
-    if (typeof currentTaskId === 'undefined') {
-        alert('错误：无法获取任务信息，请刷新页面重试');
-        return;
-    }
-    const taskId = currentTaskId; // 使用全局变量
-    
-    // 4. 构建 FormData
+    // 构建FormData用于文件上传
     const formData = new FormData();
-    formData.append('proof_text', proofText);
-    if (proofImageInput && proofImageInput.files.length > 0) {
-        formData.append('proof_image', proofImageInput.files[0]);
-    }
+    formData.append('task_id', taskId);
+    if (proofText) formData.append('proof_text', proofText);
+    if (proofImage) formData.append('proof_image', proofImage);
     
-    // 5. 发送请求
     try {
-        const response = await fetch(`/api/task/${taskId}/complete`, {
+        const response = await fetch('/api/complete_task', {
             method: 'POST',
-            // 不要设置 Content-Type 头！
             body: formData
         });
         
         const result = await response.json();
-        alert(result.message);
+        
         if (result.success) {
-            closeCompleteModal();
-            window.location.reload();
+            alert('任务完成提交成功！等待发布者确认。');
+            closeModal('completeModal');
+            location.reload(); // 刷新页面更新状态
+        } else {
+            alert('提交失败：' + result.message);
         }
     } catch (error) {
-        console.error('提交失败:', error);
+        console.error('完成任务错误:', error);
         alert('网络错误，请稍后重试');
     }
 });
 
-// 确认任务完成
-let isConfirming = false; // 防止重复提交的标记
-
-async function confirmTask(taskId) {
-    // 防止重复点击
-    if (isConfirming) {
-        alert('正在处理中，请勿重复点击');
-        return;
-    }
-    
-    if (!confirm('确定要确认订单完成吗？确认后款项将支付给跑腿员。')) return;
-    
-    isConfirming = true;
-    
-    // 获取按钮并禁用
-    const buttons = document.querySelectorAll(`button[onclick*="confirmTask(${taskId})"]`);
-    buttons.forEach(btn => {
-        const originalText = btn.innerHTML;
-        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 处理中...';
-        btn.disabled = true;
-        btn.setAttribute('data-original-text', originalText);
-    });
-    
-    try {
-        const response = await fetch(`/api/task/${taskId}/confirm`, {
-            method: 'POST',
-            headers: { 
-                'X-Requested-With': 'XMLHttpRequest' 
-            }
-        });
-        
-        const result = await response.json();
-        alert(result.message);
-        
-        if (result.success) {
-            setTimeout(() => {
-                window.location.reload();
-            }, 1000);
-        }
-        
-    } catch (error) {
-        console.error('确认任务失败:', error);
-        
-        if (error.name === 'TypeError' && error.message.includes('JSON')) {
-            alert('请求格式错误，请刷新页面重试');
-        } else {
-            alert('网络错误，请稍后重试');
-        }
-        
-    } finally {
-        setTimeout(() => {
-            isConfirming = false;
-            buttons.forEach(btn => {
-                const originalText = btn.getAttribute('data-original-text');
-                if (originalText) {
-                    btn.innerHTML = originalText;
-                    btn.disabled = false;
+// 确认完成任务（发布者确认）
+function confirmCompletion(taskId) {
+    if (confirm('确定要确认任务完成吗？款项将支付给跑腿员。')) {
+        fetch(`/api/confirm_task/${taskId}`, { method: 'POST' })
+            .then(response => response.json())
+            .then(result => {
+                if (result.success) {
+                    alert('确认成功！');
+                    location.reload();
+                } else {
+                    alert('确认失败：' + result.message);
                 }
+            })
+            .catch(error => {
+                console.error('确认任务错误:', error);
+                alert('网络错误，请稍后重试');
             });
-        }, 3000);
     }
+}
+
+// 显示投诉模态框
+function showComplaintModal(taskId) {
+    document.getElementById('complaint-task-id').value = taskId;
+    document.getElementById('complaintModal').style.display = 'block';
 }
 
 // 提交投诉
-async function fileComplaint(taskId) {
-    if (!confirm('确定要投诉这个订单吗？投诉将由管理员处理。')) return;
+document.getElementById('complaintForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    
+    const taskId = document.getElementById('complaint-task-id').value;
+    const reason = document.getElementById('complaint_reason').value;
     
     try {
-        const response = await fetch(`/api/task/${taskId}/complaint`, {
+        const response = await fetch('/api/submit_complaint', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' }
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ task_id: taskId, reason: reason })
         });
         
         const result = await response.json();
-        alert(result.message);
+        
         if (result.success) {
-            window.location.reload();
+            alert('投诉提交成功！管理员将尽快处理。');
+            closeModal('complaintModal');
+            location.reload();
+        } else {
+            alert('提交失败：' + result.message);
         }
     } catch (error) {
+        console.error('提交投诉错误:', error);
         alert('网络错误，请稍后重试');
     }
-}
+});
 
-// 发布者取消任务
-async function cancelByPublisher(taskId) {
-    if (!confirm('确定要取消这个任务吗？取消后您的信用分将-1分。')) return;
-
-    try {
-        const response = await fetch(`/api/task/${taskId}/cancel_by_publisher`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' }
+// 开始执行任务
+function startTask(taskId) {
+    fetch(`/api/start_task/${taskId}`, { method: 'POST' })
+        .then(response => response.json())
+        .then(result => {
+            if (result.success) {
+                alert('任务已开始执行！');
+                location.reload();
+            } else {
+                alert('开始任务失败：' + result.message);
+            }
+        })
+        .catch(error => {
+            console.error('开始任务错误:', error);
+            alert('网络错误，请稍后重试');
         });
+}
 
-        const result = await response.json();
-        alert(result.message);
-        if (result.success) {
-            window.location.reload();
-        }
-    } catch (error) {
-        alert('网络错误，请稍后重试');
+// 放弃任务
+function giveUpTask(taskId) {
+    if (confirm('确定要放弃此任务吗？放弃将扣除信用分。')) {
+        fetch(`/api/give_up_task/${taskId}`, { method: 'POST' })
+            .then(response => response.json())
+            .then(result => {
+                if (result.success) {
+                    alert('已放弃任务');
+                    location.reload();
+                } else {
+                    alert('放弃任务失败：' + result.message);
+                }
+            })
+            .catch(error => {
+                console.error('放弃任务错误:', error);
+                alert('网络错误，请稍后重试');
+            });
     }
 }
 
-// 跑腿员放弃任务
-async function cancelByAcceptor(taskId) {
-    if (!confirm('确定要放弃这个任务吗？放弃后您的信用分将-3分，任务会重新发布。')) return;
-
-    try {
-        const response = await fetch(`/api/task/${taskId}/cancel_by_acceptor`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' }
-        });
-
-        const result = await response.json();
-        alert(result.message);
-        if (result.success) {
-            window.location.reload();
-        }
-    } catch (error) {
-        alert('网络错误，请稍后重试');
+// 取消任务（发布者）
+function cancelTask(taskId) {
+    if (confirm('确定要取消此任务吗？取消已接单任务将扣除信用分。')) {
+        fetch(`/api/cancel_task/${taskId}`, { method: 'POST' })
+            .then(response => response.json())
+            .then(result => {
+                if (result.success) {
+                    alert('任务已取消');
+                    location.reload();
+                } else {
+                    alert('取消任务失败：' + result.message);
+                }
+            })
+            .catch(error => {
+                console.error('取消任务错误:', error);
+                alert('网络错误，请稍后重试');
+            });
     }
 }
 
-// 任务详情（需要实现从服务器获取详情）
-async function showTaskDetails(taskId) {
-    // 这里可以调用API获取任务详情
-    alert('任务详情功能待实现');
+// 查看任务详情
+function showTaskDetails(taskId) {
+    window.location.href = `/task/${taskId}`;
 }
 
-function closeTaskModal() {
-    document.getElementById('taskModal').style.display = 'none';
+// 关闭模态框
+function closeModal(modalId) {
+    document.getElementById(modalId).style.display = 'none';
 }
 
 // 点击模态框外部关闭
 window.onclick = function(event) {
-    const modals = ['completeModal', 'taskModal'];
-    modals.forEach(modalId => {
-        const modal = document.getElementById(modalId);
-        if (event.target == modal) {
-            modal.style.display = 'none';
-            if (modalId === 'completeModal') {
-                currentTaskId = null;
-            }
-        }
-    });
+    if (event.target.className === 'modal') {
+        event.target.style.display = 'none';
+    }
 }
+
+console.log('我的任务页面已加载');
 </script>
 {% endblock %}

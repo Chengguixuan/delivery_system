@@ -2,13 +2,165 @@
 
 {% block title %}首页 - 校园跑腿系统{% endblock %}
 
+{% block styles %}
+<style>
+/* ===== 统一导航栏按钮样式 ===== */
+/* 方案1：都使用半透明样式（与登录按钮一致） */
+.nav-links a.btn-register,
+.nav-links .btn-register {
+    background: rgba(255,255,255,0.2) !important;
+    color: white !important;
+}
+
+.nav-links a.btn-register:hover,
+.nav-links .btn-register:hover {
+    background: rgba(255,255,255,0.3) !important;
+    color: white !important;
+}
+
+/* 保持登录按钮样式不变 */
+.nav-links a.btn-login,
+.nav-links .btn-login {
+    background: rgba(255,255,255,0.2) !important;
+    color: white !important;
+}
+
+.nav-links a.btn-login:hover,
+.nav-links .btn-login:hover {
+    background: rgba(255,255,255,0.3) !important;
+    color: white !important;
+}
+
+/* 方案2：都使用实色样式（与注册按钮一致） */
+/*
+.nav-links a.btn-login,
+.nav-links .btn-login,
+.nav-links a.btn-register,
+.nav-links .btn-register {
+    background: white !important;
+    color: #667eea !important;
+}
+
+.nav-links a.btn-login:hover,
+.nav-links .btn-login:hover,
+.nav-links a.btn-register:hover,
+.nav-links .btn-register:hover {
+    background: #667eea !important;
+    color: white !important;
+}
+*/
+
+/* 首页英雄区域 */
+.hero {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    padding: 80px 0;
+    text-align: center;
+    margin-bottom: 40px;
+    border-radius: 0 0 30px 30px;
+}
+
+.hero-content h1 {
+    font-size: 2.5rem;
+    margin-bottom: 20px;
+}
+
+.hero-content p {
+    font-size: 1.2rem;
+    margin-bottom: 30px;
+    opacity: 0.9;
+}
+
+.hero-buttons {
+    display: flex;
+    gap: 15px;
+    justify-content: center;
+    align-items: center;
+    margin-top: 30px;
+}
+
+/* 特性区域 */
+.features {
+    padding: 60px 0;
+}
+
+.section-title {
+    text-align: center;
+    font-size: 2rem;
+    margin-bottom: 40px;
+    color: #333;
+}
+
+.features-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 30px;
+    margin-top: 30px;
+}
+
+.feature-card {
+    background: white;
+    padding: 30px;
+    border-radius: 15px;
+    text-align: center;
+    box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+    transition: transform 0.3s;
+}
+
+.feature-card:hover {
+    transform: translateY(-5px);
+}
+
+.feature-card i {
+    font-size: 3rem;
+    color: #667eea;
+    margin-bottom: 20px;
+}
+
+.feature-card h3 {
+    margin-bottom: 15px;
+    color: #333;
+}
+
+/* 系统信息 */
+.system-info {
+    background: white;
+    padding: 30px;
+    border-radius: 15px;
+    box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+    margin-top: 40px;
+}
+
+.system-info h2 {
+    margin-bottom: 20px;
+    color: #333;
+}
+
+.system-info ul {
+    list-style: none;
+}
+
+.system-info li {
+    margin-bottom: 10px;
+    padding: 10px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.system-info li i {
+    color: #27ae60;
+}
+</style>
+{% endblock %}
+
 {% block content %}
 <div class="hero">
     <div class="hero-content">
         <h1>校园跑腿，互助互惠</h1>
         <p>发布任务、接取任务，让校园生活更便捷</p>
         
-        {% if not is_logged_in %}
+        {% if not session.get('user_id') %}
         <div class="hero-buttons">
             <a href="{{ url_for('show_register') }}" class="btn-primary">立即注册</a>
             <a href="{{ url_for('show_login') }}" class="btn-secondary">登录系统</a>
@@ -16,7 +168,7 @@
         {% else %}
         <div class="hero-buttons">
             <a href="{{ url_for('task_hall') }}" class="btn-primary">查看任务大厅</a>
-            <a href="{{ url_for('profile') }}" class="btn-secondary">个人中心</a>
+            <a href="{{ url_for('create_task_page') }}" class="btn-secondary">发布新任务</a>
         </div>
         {% endif %}
     </div>

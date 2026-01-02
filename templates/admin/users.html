@@ -50,8 +50,11 @@
                                 <a href="{{ url_for('admin_user_detail', user_id=user.id) }}" class="btn btn-sm btn-info">
                                     <i class="fas fa-eye"></i>
                                 </a>
-                                <button class="btn btn-sm btn-primary" 
-                                        onclick="showBalanceModal({{ user.id }}, '{{ user.username }}', {{ user.balance }}, {{ user.credit_score }})">
+                                <button class="btn btn-sm btn-primary adjust-user-btn"
+                                        data-user-id="{{ user.id }}"
+                                        data-username="{{ user.username }}"
+                                        data-balance="{{ user.balance }}"
+                                        data-credit-score="{{ user.credit_score }}">
                                     <i class="fas fa-edit"></i>
                                 </button>
                             </div>
@@ -84,71 +87,63 @@
     </div>
     
     <!-- 余额调整模态框 -->
-    <div id="balanceModal" class="modal-overlay">
+    <div id="balanceModal" class="modal-overlay" style="display: none;">
         <div class="modal-content">
             <h3><i class="fas fa-edit"></i> 调整用户信息</h3>
-            <form id="balanceForm" onsubmit="updateBalance(event)">
+            <form id="balanceForm">
                 <input type="hidden" id="balanceUserId" name="user_id">
                 
-                <div class="form-group">
-                    <label>用户名</label>
-                    <input type="text" id="balanceUsername" class="form-control" readonly>
+                <div style="margin-bottom: 20px;">
+                    <label style="display: block; margin-bottom: 5px; font-weight: 600; color: #555;">用户名</label>
+                    <input type="text" id="balanceUsername" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px;" readonly>
                 </div>
                 
                 <!-- 当前余额和信用分显示 -->
-                <div class="row">
-                    <div class="col-md-6">
-                        <div class="form-group">
-                            <label>当前余额</label>
-                            <input type="text" id="currentBalance" class="form-control" readonly>
-                        </div>
+                <div style="display: flex; gap: 15px; margin-bottom: 20px;">
+                    <div style="flex: 1;">
+                        <label style="display: block; margin-bottom: 5px; font-weight: 600; color: #555;">当前余额</label>
+                        <input type="text" id="currentBalance" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px;" readonly>
                     </div>
-                    <div class="col-md-6">
-                        <div class="form-group">
-                            <label>当前信用分</label>
-                            <input type="text" id="currentCreditScore" class="form-control" readonly>
-                        </div>
+                    <div style="flex: 1;">
+                        <label style="display: block; margin-bottom: 5px; font-weight: 600; color: #555;">当前信用分</label>
+                        <input type="text" id="currentCreditScore" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px;" readonly>
                     </div>
                 </div>
                 
                 <!-- 余额调整 -->
-                <div class="card mb-3">
-                    <div class="card-header bg-warning">
-                        <h6 class="mb-0"><i class="fas fa-money-bill-wave"></i> 余额调整</h6>
-                    </div>
-                    <div class="card-body">
-                        <div class="form-group">
-                            <label>调整金额</label>
-                            <input type="number" id="balanceAmount" name="amount" class="form-control" 
-                                   step="0.01" placeholder="0.00">
-                            <small class="text-muted">正数增加余额，负数减少余额（可选）</small>
-                        </div>
+                <div style="background: #fff3cd; border: 1px solid #ffeaa7; border-radius: 8px; padding: 15px; margin-bottom: 15px;">
+                    <h6 style="margin-top: 0; color: #856404; display: flex; align-items: center; gap: 8px;">
+                        <i class="fas fa-money-bill-wave"></i> 余额调整
+                    </h6>
+                    <div>
+                        <label style="display: block; margin-bottom: 5px; font-weight: 600; color: #555;">调整金额</label>
+                        <input type="number" id="balanceAmount" name="amount" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px;" 
+                               step="0.01" placeholder="0.00">
+                        <small style="color: #777;">正数增加余额，负数减少余额（可选）</small>
                     </div>
                 </div>
                 
                 <!-- 信用分调整 -->
-                <div class="card mb-3">
-                    <div class="card-header bg-info text-white">
-                        <h6 class="mb-0"><i class="fas fa-star"></i> 信用分调整</h6>
-                    </div>
-                    <div class="card-body">
-                        <div class="form-group">
-                            <label>调整分数</label>
-                            <input type="number" id="creditChange" name="credit_change" class="form-control" 
-                                   value="0" min="-120" max="120" placeholder="0">
-                            <small class="text-muted">正数加分，负数扣分，范围：-120 到 +120（可选）</small>
-                        </div>
+                <div style="background: #d1ecf1; border: 1px solid #bee5eb; border-radius: 8px; padding: 15px; margin-bottom: 15px;">
+                    <h6 style="margin-top: 0; color: #0c5460; display: flex; align-items: center; gap: 8px;">
+                        <i class="fas fa-star"></i> 信用分调整
+                    </h6>
+                    <div>
+                        <label style="display: block; margin-bottom: 5px; font-weight: 600; color: #555;">调整分数</label>
+                        <input type="number" id="creditChange" name="credit_change" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px;" 
+                               value="0" min="-120" max="120" placeholder="0">
+                        <small style="color: #777;">正数加分，负数扣分，范围：-120 到 +120（可选）</small>
                     </div>
                 </div>
                 
-                <div class="form-group">
-                    <label>调整原因</label>
-                    <textarea id="balanceReason" name="reason" class="form-control" rows="3" 
+                <div style="margin-bottom: 20px;">
+                    <label style="display: block; margin-bottom: 5px; font-weight: 600; color: #555;">调整原因</label>
+                    <textarea id="balanceReason" name="reason" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px; min-height: 80px;" 
                               placeholder="请输入调整原因..." required></textarea>
                 </div>
                 
                 <div style="text-align: right; margin-top: 20px;">
-                    <button type="button" class="btn btn-secondary" onclick="closeModal('balanceModal')">
+                    <button type="button" class="btn btn-secondary" id="cancelBalanceBtn">
                         取消
                     </button>
                     <button type="submit" class="btn btn-primary">
@@ -163,13 +158,50 @@
 
 {% block scripts %}
 <script>
+    // 页面加载完成后绑定事件监听器
+    document.addEventListener('DOMContentLoaded', function() {
+        // 绑定调整按钮事件
+        const adjustBtns = document.querySelectorAll('.adjust-user-btn');
+        adjustBtns.forEach(btn => {
+            btn.addEventListener('click', function() {
+                const userId = this.getAttribute('data-user-id');
+                const username = this.getAttribute('data-username');
+                const balance = parseFloat(this.getAttribute('data-balance'));
+                const creditScore = parseInt(this.getAttribute('data-credit-score'));
+                
+                showBalanceModal(userId, username, balance, creditScore);
+            });
+        });
+        
+        // 绑定表单提交事件
+        document.getElementById('balanceForm').addEventListener('submit', updateBalance);
+        
+        // 绑定取消按钮事件
+        document.getElementById('cancelBalanceBtn').addEventListener('click', function() {
+            closeModal('balanceModal');
+        });
+        
+        // 点击模态框背景关闭
+        document.getElementById('balanceModal').addEventListener('click', function(e) {
+            if (e.target === this) {
+                closeModal('balanceModal');
+            }
+        });
+    });
+    
     // 模态框控制函数
     function openModal(modalId) {
         document.getElementById(modalId).style.display = 'flex';
+        document.body.style.overflow = 'hidden';
     }
     
     function closeModal(modalId) {
         document.getElementById(modalId).style.display = 'none';
+        document.body.style.overflow = 'auto';
+        // 重置表单
+        if (modalId === 'balanceModal') {
+            document.getElementById('balanceForm').reset();
+        }
     }
     
     // 通用请求函数
@@ -178,9 +210,9 @@
             const response = await fetch(url, {
                 method: method,
                 headers: {
-                    'Content-Type': 'application/x-www-form-urlencoded',
+                    'Content-Type': 'application/json',
                 },
-                body: new URLSearchParams(data)
+                body: JSON.stringify(data)
             });
             return await response.json();
         } catch (error) {
@@ -189,24 +221,14 @@
         }
     }
     
-    // 显示消息
-    function showMessage(message, type) {
-        // 如果有消息显示组件就使用，否则用alert
-        if (typeof showAlert === 'function') {
-            showAlert(message, type);
-        } else {
-            alert(message);
-        }
-    }
-    
     // 显示余额调整模态框
     function showBalanceModal(userId, username, balance, creditScore) {
         document.getElementById('balanceUserId').value = userId;
         document.getElementById('balanceUsername').value = username;
-        document.getElementById('currentBalance').value = '¥' + parseFloat(balance).toFixed(2);
+        document.getElementById('currentBalance').value = '¥' + balance.toFixed(2);
         document.getElementById('currentCreditScore').value = creditScore + ' 分';
         
-        // 重置表单
+        // 重置表单输入
         document.getElementById('balanceAmount').value = '';
         document.getElementById('creditChange').value = '0';
         document.getElementById('balanceReason').value = '';
@@ -220,15 +242,20 @@
         
         const form = document.getElementById('balanceForm');
         const formData = new FormData(form);
+        const data = Object.fromEntries(formData.entries());
         
         // 验证至少调整一项
-        const amount = formData.get('amount');
-        const creditChange = formData.get('credit_change');
+        const amount = data.amount ? parseFloat(data.amount) : 0;
+        const creditChange = data.credit_change ? parseInt(data.credit_change) : 0;
         
-        if (!amount && !creditChange) {
+        if (amount === 0 && creditChange === 0) {
             showMessage('请至少调整余额或信用分中的一项', 'warning');
             return;
         }
+        
+        // 处理数据转换
+        data.amount = amount;
+        data.credit_change = creditChange;
         
         // 显示加载状态
         const submitBtn = event.target.querySelector('button[type="submit"]');
@@ -237,23 +264,57 @@
         submitBtn.disabled = true;
         
         try {
-            const result = await makeRequest('/api/admin/update_balance', 'POST', 
-                Object.fromEntries(formData));
+            const result = await makeRequest('/api/admin/update_balance', 'POST', data);
             
             if (result.success) {
-                showMessage(result.message, 'success');
+                showAdminMessage(result.message, 'success');
                 closeModal('balanceModal');
                 setTimeout(() => location.reload(), 1000);
             } else {
-                showMessage(result.message, 'danger');
+                showAdminMessage(result.message, 'danger');
                 submitBtn.innerHTML = originalText;
                 submitBtn.disabled = false;
             }
         } catch (error) {
-            showMessage('请求失败，请重试', 'danger');
+            showAdminMessage('请求失败，请重试', 'danger');
             submitBtn.innerHTML = originalText;
             submitBtn.disabled = false;
         }
     }
+    
+    // 显示消息（使用admin layout中的函数）
+    function showMessage(message, type) {
+        // 如果admin layout中有showAdminMessage就使用它
+        if (typeof showAdminMessage === 'function') {
+            showAdminMessage(message, type);
+        } else {
+            // 否则使用本地实现
+            const alertDiv = document.createElement('div');
+            alertDiv.className = `alert alert-${type}`;
+            alertDiv.innerHTML = `
+                <button type="button" class="close" onclick="this.parentElement.remove()">&times;</button>
+                ${message}
+            `;
+            const adminContent = document.querySelector('.admin-content');
+            if (adminContent && adminContent.firstChild) {
+                adminContent.insertBefore(alertDiv, adminContent.firstChild);
+            } else if (adminContent) {
+                adminContent.appendChild(alertDiv);
+            }
+            
+            setTimeout(() => {
+                if (alertDiv.parentElement) {
+                    alertDiv.remove();
+                }
+            }, 5000);
+        }
+    }
+    
+    // ESC键关闭模态框
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') {
+            closeModal('balanceModal');
+        }
+    });
 </script>
 {% endblock %}

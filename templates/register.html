@@ -2,6 +2,49 @@
 
 {% block title %}注册 - 校园跑腿系统{% endblock %}
 
+{% block styles %}
+<style>
+/* 注册页面特有样式补充 */
+.form-hint {
+    font-size: 0.85rem;
+    color: #666;
+    margin-top: 6px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+/* 注册成功提示 */
+.flash-success {
+    background: #d4edda;
+    color: #155724;
+    border: 1px solid #c3e6cb;
+    padding: 15px;
+    border-radius: 8px;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    animation: slideIn 0.3s ease-out;
+}
+
+.flash-success i {
+    color: #28a745;
+}
+
+@keyframes slideIn {
+    from {
+        opacity: 0;
+        transform: translateY(-10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+</style>
+{% endblock %}
+
 {% block content %}
 <div class="auth-container">
     <div class="auth-card">
@@ -42,12 +85,6 @@
                 <div class="form-error" id="confirm-error"></div>
             </div>
             
-            <div class="form-agreement">
-                <input type="checkbox" id="agreement" name="agreement" required>
-                <label for="agreement">我已阅读并同意<a href="/terms" target="_blank">《用户服务协议》</a></label>
-                <div class="form-error" id="agreement-error"></div>
-            </div>
-            
             <button type="submit" class="btn-primary btn-block">
                 <i class="fas fa-user-plus"></i> 注册账号
             </button>
@@ -68,7 +105,6 @@ document.getElementById('registerForm').addEventListener('submit', async functio
     const username = document.getElementById('username').value.trim();
     const password = document.getElementById('password').value;
     const confirmPassword = document.getElementById('confirm-password').value;
-    const agreement = document.getElementById('agreement').checked;
     
     // 清除之前的错误信息
     document.querySelectorAll('.form-error').forEach(el => el.textContent = '');
@@ -97,12 +133,6 @@ document.getElementById('registerForm').addEventListener('submit', async functio
         isValid = false;
     }
     
-    // 协议验证
-    if (!agreement) {
-        document.getElementById('agreement-error').textContent = '请阅读并同意用户服务协议';
-        isValid = false;
-    }
-    
     if (!isValid) return;
     
     // 显示加载状态
@@ -125,13 +155,14 @@ document.getElementById('registerForm').addEventListener('submit', async functio
         if (result.success) {
             // 注册成功
             submitBtn.innerHTML = '<i class="fas fa-check"></i> 注册成功';
-             const successMsg = document.createElement('div');
-            successMsg.className = 'flash flash-success';
+            const successMsg = document.createElement('div');
+            successMsg.className = 'flash-success';
             successMsg.innerHTML = `
                 <i class="fas fa-check-circle"></i>
                 注册成功！系统已自动为您登录，正在跳转...
             `;
-    document.querySelector('.auth-card').prepend(successMsg);
+            document.querySelector('.auth-card').prepend(successMsg);
+            
             setTimeout(() => {
                 window.location.href = '/';
             }, 2000);

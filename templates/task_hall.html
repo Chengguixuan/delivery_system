@@ -2,6 +2,547 @@
 
 {% block title %}任务大厅 - 校园跑腿系统{% endblock %}
 
+{% block styles %}
+<style>
+/* ===== 任务大厅页面特有样式 ===== */
+.task-hall-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 30px;
+    padding-bottom: 20px;
+    border-bottom: 2px solid #eee;
+}
+
+.task-hall-header h1 {
+    color: #333;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.header-actions {
+    display: flex;
+    gap: 15px;
+}
+
+.task-filters {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    margin-bottom: 30px;
+    padding: 25px;
+    background: white;
+    border-radius: 10px;
+    box-shadow: 0 3px 15px rgba(0,0,0,0.1);
+}
+
+.filter-row {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+}
+
+.filter-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1 1 auto;
+    min-width: 180px;
+    flex-wrap: wrap;
+}
+
+.filter-group label {
+    font-weight: 600;
+    color: #555;
+    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.95rem;
+}
+
+.filter-group select {
+    flex: 1;
+    padding: 8px 12px;
+    border: 2px solid #e1e5eb;
+    border-radius: 8px;
+    background: white;
+    font-size: 0.9rem;
+    cursor: pointer;
+    min-width: 140px;
+    max-width: 180px;
+}
+
+.filter-group select:focus {
+    outline: none;
+    border-color: #667eea;
+}
+
+.price-range, .deadline-filter {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+    min-width: 200px;
+    max-width: 280px;
+}
+
+.deadline-filter {
+    position: relative;
+}
+
+/* 针对日期输入框的特别调整 */
+.deadline-filter input[type="date"] {
+    flex: 1;
+    padding: 8px 35px 8px 12px;
+    border: 2px solid #e1e5eb;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    background: white;
+    min-width: 160px;
+    max-width: 200px;
+    width: 160px;
+    text-align: left;
+    box-sizing: border-box;
+    cursor: pointer;
+}
+
+/* 确保日历图标不会遮挡日期文字 */
+.deadline-filter input[type="date"]::-webkit-calendar-picker-indicator {
+    position: absolute;
+    right: 10px;
+    padding: 0;
+    margin: 0;
+    cursor: pointer;
+    opacity: 0.6;
+}
+
+.deadline-filter input[type="date"]:hover::-webkit-calendar-picker-indicator {
+    opacity: 1;
+}
+
+.price-range input, .deadline-filter input {
+    flex: 1;
+    padding: 8px 12px;
+    border: 2px solid #e1e5eb;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    min-width: 80px;
+    max-width: 120px;
+    text-align: center;
+    box-sizing: border-box;
+}
+
+.price-range input:focus, .deadline-filter input:focus {
+    outline: none;
+    border-color: #667eea;
+}
+
+.price-range span {
+    white-space: nowrap;
+    color: #666;
+    font-weight: 500;
+    font-size: 0.9rem;
+}
+
+#sortBy {
+    max-width: 220px;
+    min-width: 180px;
+}
+
+.task-filters > div:last-child {
+    margin-top: 10px;
+    padding-top: 15px;
+    border-top: 1px solid #eee;
+    text-align: right;
+}
+
+.tasks-container {
+    min-height: 400px;
+}
+
+.tasks-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+    gap: 25px;
+    margin-bottom: 40px;
+}
+
+.task-card {
+    background: white;
+    border-radius: 12px;
+    padding: 25px;
+    box-shadow: 0 5px 15px rgba(0,0,0,0.08);
+    transition: transform 0.3s, box-shadow 0.3s;
+    display: flex;
+    flex-direction: column;
+}
+
+.task-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 8px 25px rgba(0,0,0,0.12);
+}
+
+.task-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 15px;
+}
+
+.task-title-row {
+    flex: 1;
+    margin-right: 15px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.task-title-row h3 {
+    font-size: 1.2rem;
+    color: #333;
+    margin: 0;
+    line-height: 1.4;
+}
+
+.task-badges {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+/* 移除任务类型徽章样式 */
+.urgent-badge {
+    background: #ffebee;
+    color: #d32f2f;
+    padding: 4px 10px;
+    border-radius: 12px;
+    font-size: 0.85rem;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.task-price {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    padding: 8px 16px;
+    border-radius: 20px;
+    font-weight: bold;
+    font-size: 1.1rem;
+    white-space: nowrap;
+}
+
+.task-info {
+    flex: 1;
+    margin-bottom: 20px;
+}
+
+.task-info p {
+    margin-bottom: 12px;
+    color: #666;
+    font-size: 0.95rem;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.task-info i {
+    color: #667eea;
+    margin-top: 3px;
+    min-width: 16px;
+}
+
+.task-desc {
+    color: #777;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    margin: 15px 0;
+    padding: 15px;
+    background: #f8f9fa;
+    border-radius: 8px;
+    border-left: 4px solid #667eea;
+    max-height: 100px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+}
+
+.task-footer {
+    margin-top: auto;
+    padding-top: 20px;
+    border-top: 1px solid #eee;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+}
+
+.task-status {
+    padding: 6px 12px;
+    border-radius: 15px;
+    font-size: 0.85rem;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.status-pending {
+    background: #fff3cd;
+    color: #856404;
+}
+
+.btn-accept {
+    background: linear-gradient(135deg, #27ae60 0%, #2ecc71 100%);
+    color: white;
+    border: none;
+    padding: 10px 18px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 500;
+    font-size: 0.95rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    transition: all 0.3s;
+    white-space: nowrap;
+}
+
+.btn-accept:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 10px rgba(39, 174, 96, 0.3);
+}
+
+.btn-accept:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.btn-details {
+    background: #f8f9fa;
+    color: #667eea;
+    border: 2px solid #e1e5eb;
+    padding: 10px 18px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 500;
+    font-size: 0.95rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    transition: all 0.3s;
+    white-space: nowrap;
+}
+
+.btn-details:hover {
+    background: #667eea;
+    color: white;
+    border-color: #667eea;
+}
+
+.no-tasks {
+    text-align: center;
+    padding: 80px 20px;
+    background: white;
+    border-radius: 15px;
+    box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+    margin-top: 30px;
+}
+
+.no-tasks i {
+    font-size: 4rem;
+    color: #ddd;
+    margin-bottom: 25px;
+}
+
+.no-tasks h3 {
+    font-size: 1.8rem;
+    color: #666;
+    margin-bottom: 15px;
+}
+
+.no-tasks p {
+    color: #888;
+    font-size: 1.1rem;
+    margin-bottom: 30px;
+}
+
+.task-detail-section {
+    margin-bottom: 25px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid #eee;
+}
+
+.task-detail-section:last-child {
+    border-bottom: none;
+}
+
+.task-detail-section h3 {
+    margin-bottom: 15px;
+    color: #333;
+    padding-bottom: 10px;
+    border-bottom: 2px solid #667eea;
+}
+
+.task-info-grid {
+    display: grid;
+    grid-template-columns: 100px 1fr;
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+.task-info-label {
+    font-weight: 600;
+    color: #555;
+    text-align: right;
+}
+
+.task-description-box {
+    background: #f8f9fa;
+    padding: 20px;
+    border-radius: 8px;
+    border-left: 4px solid #667eea;
+    line-height: 1.6;
+    white-space: pre-wrap;
+}
+
+.task-modal-actions {
+    margin-top: 25px;
+    padding-top: 20px;
+    border-top: 1px solid #eee;
+    text-align: center;
+}
+
+.filter-buttons {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+}
+
+@media (max-width: 768px) {
+    .task-hall-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 15px;
+    }
+    
+    .header-actions {
+        width: 100%;
+        justify-content: flex-start;
+    }
+    
+    .filter-row {
+        flex-direction: column;
+        gap: 15px;
+    }
+    
+    .filter-group {
+        min-width: 100%;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+    }
+    
+    .filter-group label {
+        width: 100%;
+        margin-bottom: 5px;
+    }
+    
+    .filter-group select {
+        max-width: 100%;
+        min-width: 100%;
+    }
+    
+    .price-range, .deadline-filter {
+        max-width: 100%;
+        width: 100%;
+    }
+    
+    .price-range input, .deadline-filter input {
+        max-width: 100%;
+        min-width: 100px;
+        flex: 1;
+    }
+    
+    .deadline-filter input[type="date"] {
+        min-width: 100%;
+        max-width: 100%;
+        width: 100%;
+    }
+    
+    #sortBy {
+        max-width: 100%;
+        min-width: 100%;
+        width: 100%;
+    }
+    
+    .tasks-grid {
+        grid-template-columns: 1fr;
+    }
+    
+    .task-header {
+        flex-direction: column;
+        gap: 15px;
+    }
+    
+    .task-price {
+        align-self: flex-start;
+    }
+    
+    .task-footer {
+        flex-wrap: wrap;
+    }
+    
+    .btn-accept, .btn-details {
+        flex: 1;
+        justify-content: center;
+    }
+    
+    .task-info-grid {
+        grid-template-columns: 1fr;
+        gap: 5px;
+    }
+    
+    .task-info-label {
+        text-align: left;
+        font-weight: 600;
+        color: #667eea;
+    }
+    
+    .filter-buttons {
+        justify-content: center;
+    }
+}
+
+@media (max-width: 480px) {
+    .price-range, .deadline-filter {
+        flex-wrap: wrap;
+    }
+    
+    .price-range input, .deadline-filter input {
+        max-width: 45%;
+        min-width: 45%;
+    }
+    
+    .price-range span {
+        width: 10%;
+        text-align: center;
+    }
+    
+    .filter-buttons {
+        flex-direction: column;
+    }
+    
+    .filter-buttons button {
+        width: 100%;
+    }
+}
+</style>
+{% endblock %}
+
 {% block content %}
 <div class="task-hall-header">
     <h1><i class="fas fa-tasks"></i> 任务大厅</h1>
@@ -16,24 +557,56 @@
 </div>
 
 <div class="task-filters">
-    <div class="filter-group">
-        <label><i class="fas fa-sort"></i> 排序方式：</label>
-        <select id="sortBy">
-            <option value="newest">最新发布</option>
-            <option value="price_high">价格从高到低</option>
-            <option value="price_low">价格从低到高</option>
-        </select>
+    <div class="filter-row">
+        <div class="filter-group">
+            <label><i class="fas fa-money-bill-wave"></i> 报酬范围：</label>
+            <div class="price-range">
+                <input type="number" id="minPrice" placeholder="最低" min="0" 
+                       value="{{ current_filters.min_price or '' }}">
+                <span> - </span>
+                <input type="number" id="maxPrice" placeholder="最高" min="0" 
+                       value="{{ current_filters.max_price or '' }}">
+            </div>
+        </div>
+        
+        <div class="filter-group">
+            <label><i class="fas fa-calendar-alt"></i> 截止日期：</label>
+            <div class="deadline-filter">
+                <input type="date" id="deadline" value="{{ current_filters.deadline or '' }}">
+            </div>
+        </div>
     </div>
     
-    <div class="filter-group">
-        <label><i class="fas fa-filter"></i> 任务类型：</label>
-        <select id="taskType">
-            <option value="all">全部任务</option>
-            <option value="express">快递代取</option>
-            <option value="food">外卖代购</option>
-            <option value="print">文件打印</option>
-            <option value="other">其他</option>
-        </select>
+    <div class="filter-row">
+        <div class="filter-group">
+            <label><i class="fas fa-sort-amount-down"></i> 排序：</label>
+            <select id="sortBy">
+                <option value="urgent_deadline" {% if current_filters.sort == 'urgent_deadline' or not current_filters.sort %}selected{% endif %}>
+                    紧急优先+时间最近
+                </option>
+                <option value="urgent_price" {% if current_filters.sort == 'urgent_price' %}selected{% endif %}>
+                    紧急优先+报酬最高
+                </option>
+                <option value="deadline" {% if current_filters.sort == 'deadline' %}selected{% endif %}>
+                    仅按截止时间
+                </option>
+                <option value="price_high" {% if current_filters.sort == 'price_high' %}selected{% endif %}>
+                    仅按报酬最高
+                </option>
+                <option value="price_low" {% if current_filters.sort == 'price_low' %}selected{% endif %}>
+                    仅按报酬最低
+                </option>
+            </select>
+        </div>
+    </div>
+    
+    <div class="filter-buttons">
+        <button class="btn-secondary" onclick="applyFilters()">
+            <i class="fas fa-filter"></i> 应用筛选
+        </button>
+        <button class="btn-primary" onclick="resetFilters()">
+            <i class="fas fa-redo"></i> 重置
+        </button>
     </div>
 </div>
 
@@ -41,9 +614,16 @@
     {% if tasks %}
     <div class="tasks-grid">
         {% for task in tasks %}
-        <div class="task-card">
+        <div class="task-card" data-task-id="{{ task.id }}">
             <div class="task-header">
-                <h3>{{ task.title }}</h3>
+                <div class="task-title-row">
+                    <h3>{{ task.title }}</h3>
+                    <div class="task-badges">
+                        {% if task.is_urgent %}
+                        <span class="urgent-badge">🔥 紧急</span>
+                        {% endif %}
+                    </div>
+                </div>
                 <span class="task-price">￥{{ "%.2f"|format(task.price) }}</span>
             </div>
             
@@ -51,7 +631,7 @@
                 <p><i class="fas fa-map-marker-alt"></i> 从 {{ task.location_from }} 到 {{ task.location_to }}</p>
                 <p><i class="fas fa-clock"></i> 截止时间：{{ task.deadline or "无限制" }}</p>
                 <p><i class="fas fa-user"></i> 发布者：{{ task.publisher_name }}</p>
-                <p class="task-desc">{{ task.description|truncate(100) }}</p>
+                <div class="task-desc">{{ task.description|truncate(150) }}</div>
             </div>
             
             <div class="task-footer">
@@ -59,16 +639,18 @@
                     <i class="fas fa-clock"></i> 待接单
                 </span>
                 
-                {% if session.user_id and task.publisher_id != session.user_id %}
-                <button class="btn-accept" onclick="acceptTask({{ task.id }})" 
-                        {% if session.credit_score < 90 %}disabled title="信用分不足90分，无法接取任务"{% endif %}>
-                    <i class="fas fa-hand-paper"></i> 接取任务
-                </button>
-                {% endif %}
-                
-                <button class="btn-details" onclick="showTaskDetails({{ task.id }})">
-                    <i class="fas fa-info-circle"></i> 详情
-                </button>
+                <div class="action-buttons">
+                    {% if session.user_id and task.publisher_id != session.user_id %}
+                    <button class="btn-accept accept-btn" data-task-id="{{ task.id }}" 
+                            {% if session.credit_score < 90 %}disabled title="信用分不足90分，无法接取任务"{% endif %}>
+                        <i class="fas fa-hand-paper"></i> 接取任务
+                    </button>
+                    {% endif %}
+                    
+                    <button class="btn-details details-btn" data-task-id="{{ task.id }}">
+                        <i class="fas fa-info-circle"></i> 详情
+                    </button>
+                </div>
             </div>
         </div>
         {% endfor %}
@@ -85,99 +667,62 @@
 
 <!-- 任务详情模态框 -->
 <div id="taskDetailModal" class="modal" style="display: none;">
-    <div class="modal-content task-modal">
-        <span class="close-modal" onclick="closeTaskModal()">&times;</span>
-        <div id="taskDetailContent">
-            <!-- 动态加载内容 -->
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3><i class="fas fa-info-circle"></i> 任务详情</h3>
+            <button class="modal-close" onclick="closeTaskModal()">&times;</button>
+        </div>
+        <div class="modal-body">
+            <div id="taskDetailContent">
+                <!-- 动态加载内容 -->
+            </div>
         </div>
     </div>
 </div>
-
-<style>
-/* 模态框样式 */
-.modal {
-    display: none;
-    position: fixed;
-    z-index: 1000;
-    left: 0;
-    top: 0;
-    width: 100%;
-    height: 100%;
-    background-color: rgba(0,0,0,0.5);
-}
-
-.modal-content {
-    background-color: white;
-    margin: 5% auto;
-    padding: 20px;
-    border-radius: 8px;
-    width: 80%;
-    max-width: 600px;
-    max-height: 80vh;
-    overflow-y: auto;
-}
-
-.task-modal {
-    width: 90%;
-    max-width: 500px;
-}
-
-.close-modal {
-    float: right;
-    font-size: 28px;
-    font-weight: bold;
-    cursor: pointer;
-    color: #666;
-}
-
-.close-modal:hover {
-    color: #000;
-}
-
-.task-detail-section {
-    margin-bottom: 20px;
-}
-
-.task-detail-section h3 {
-    margin-bottom: 10px;
-    color: #333;
-    border-bottom: 2px solid #4CAF50;
-    padding-bottom: 5px;
-}
-
-.task-info-grid {
-    display: grid;
-    grid-template-columns: 100px 1fr;
-    gap: 10px;
-    margin-bottom: 15px;
-}
-
-.task-info-label {
-    font-weight: bold;
-    color: #666;
-}
-
-.task-description-box {
-    background: #f8f9fa;
-    padding: 15px;
-    border-radius: 5px;
-    border-left: 4px solid #4CAF50;
-}
-
-.task-actions {
-    margin-top: 20px;
-    text-align: center;
-}
-</style>
 {% endblock %}
 
 {% block scripts %}
 <script>
+// 应用筛选
+function applyFilters() {
+    const minPrice = document.getElementById('minPrice').value;
+    const maxPrice = document.getElementById('maxPrice').value;
+    const deadline = document.getElementById('deadline').value;
+    const sortBy = document.getElementById('sortBy').value;
+    
+    // 验证价格范围
+    if (minPrice && maxPrice && parseFloat(minPrice) > parseFloat(maxPrice)) {
+        alert('最低价格不能大于最高价格！');
+        document.getElementById('minPrice').focus();
+        return;
+    }
+    
+    const params = new URLSearchParams();
+    
+    if (taskType !== 'all') params.set('type', taskType);
+    if (minPrice) params.set('min_price', minPrice);
+    if (maxPrice) params.set('max_price', maxPrice);
+    if (deadline) params.set('deadline', deadline);
+    params.set('sort', sortBy);
+    
+    window.location.search = params.toString();
+}
+
+// 重置筛选
+function resetFilters() {
+    document.getElementById('minPrice').value = '';
+    document.getElementById('maxPrice').value = '';
+    document.getElementById('deadline').value = '';
+    document.getElementById('sortBy').value = 'urgent_deadline';
+    applyFilters();
+}
+
+// 接取任务
 async function acceptTask(taskId) {
     if (!confirm('确定要接取这个任务吗？')) return;
     
     try {
-        const response = await fetch(`/api/task/${taskId}/accept`, {
+        const response = await fetch('/api/task/' + taskId + '/accept', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -193,46 +738,134 @@ async function acceptTask(taskId) {
             alert('接取失败：' + result.message);
         }
     } catch (error) {
+        console.error('接取任务错误:', error);
         alert('网络错误，请稍后重试');
     }
 }
 
+// 显示任务详情
 async function showTaskDetails(taskId) {
     try {
-        const response = await fetch(`/api/task/${taskId}`);
-        const task = await response.json();
+        const response = await fetch('/api/task/' + taskId + '/detail');
+        const result = await response.json();
         
-        const modal = document.getElementById('taskModal');
-        const detailsDiv = document.getElementById('taskDetails');
+        if (!result.success) {
+            alert(result.message || '获取详情失败');
+            return;
+        }
         
-        detailsDiv.innerHTML = `
-            <h3>${task.title}</h3>
-            <p><strong>报酬：</strong>￥${task.price.toFixed(2)}</p>
-            <p><strong>取件地点：</strong>${task.location_from}</p>
-            <p><strong>送件地点：</strong>${task.location_to}</p>
-            <p><strong>截止时间：</strong>${task.deadline || '无限制'}</p>
-            <p><strong>发布者：</strong>${task.publisher_name}</p>
-            <p><strong>任务描述：</strong></p>
-            <div class="task-full-desc">${task.description}</div>
-            <p><strong>发布时间：</strong>${new Date(task.created_at).toLocaleString()}</p>
+        const task = result.task;
+        const modal = document.getElementById('taskDetailModal');
+        const content = document.getElementById('taskDetailContent');
+        
+        // 从session中获取用户ID（通过data属性传递）
+        const userId = document.body.getAttribute('data-user-id') || '0';
+        const userCreditScore = document.body.getAttribute('data-credit-score') || '0';
+        const isPublisher = userId === task.publisher_id.toString();
+        const canAccept = !isPublisher && userId !== '0' && parseInt(userCreditScore) >= 90;
+        
+        content.innerHTML = `
+            <div class="task-detail-section">
+                <div class="task-info-grid">
+                    <div class="task-info-label">标题：</div>
+                    <div><strong>${task.title}</strong></div>
+                    
+                    <div class="task-info-label">紧急：</div>
+                    <div>${task.is_urgent ? '🔥 紧急订单' : '普通订单'}</div>
+                    
+                    <div class="task-info-label">报酬：</div>
+                    <div><strong class="task-price">¥${task.price.toFixed(2)}</strong></div>
+                    
+                    <div class="task-info-label">取件地：</div>
+                    <div>${task.location_from}</div>
+                    
+                    <div class="task-info-label">送件地：</div>
+                    <div>${task.location_to}</div>
+                    
+                    <div class="task-info-label">截止时间：</div>
+                    <div>${task.deadline || '无限制'}</div>
+                    
+                    <div class="task-info-label">发布者：</div>
+                    <div>${task.publisher_name}</div>
+                </div>
+            </div>
+            
+            <div class="task-detail-section">
+                <h4>任务描述</h4>
+                <div class="task-description-box">
+                    ${task.description || '无详细描述'}
+                </div>
+            </div>
+            
+            <div class="task-modal-actions">
+                ${!isPublisher && userId !== '0' && canAccept ? `
+                <button class="btn-accept" onclick="acceptTask(${task.id})">
+                    <i class="fas fa-hand-paper"></i> 接取任务
+                </button>
+                ` : ''}
+            </div>
         `;
         
         modal.style.display = 'block';
     } catch (error) {
         console.error('获取任务详情失败:', error);
+        alert('网络错误，请稍后重试');
     }
 }
 
-function closeModal() {
-    document.getElementById('taskModal').style.display = 'none';
+// 关闭模态框
+function closeTaskModal() {
+    document.getElementById('taskDetailModal').style.display = 'none';
 }
 
-// 点击模态框外部关闭
-window.onclick = function(event) {
-    const modal = document.getElementById('taskModal');
-    if (event.target == modal) {
-        modal.style.display = 'none';
+// 事件绑定
+document.addEventListener('DOMContentLoaded', function() {
+    // 接取任务按钮
+    document.querySelectorAll('.accept-btn').forEach(button => {
+        button.addEventListener('click', function() {
+            const taskId = this.getAttribute('data-task-id');
+            acceptTask(taskId);
+        });
+    });
+    
+    // 详情按钮
+    document.querySelectorAll('.details-btn').forEach(button => {
+        button.addEventListener('click', function() {
+            const taskId = this.getAttribute('data-task-id');
+            showTaskDetails(taskId);
+        });
+    });
+    
+    // 任务卡片点击查看详情
+    document.querySelectorAll('.task-card').forEach(card => {
+        card.addEventListener('click', function(e) {
+            // 防止按钮点击触发
+            if (e.target.tagName === 'BUTTON' || e.target.closest('button')) {
+                return;
+            }
+            const taskId = this.getAttribute('data-task-id');
+            showTaskDetails(taskId);
+        });
+    });
+    
+    // 点击模态框外部关闭
+    const modal = document.getElementById('taskDetailModal');
+    if (modal) {
+        modal.addEventListener('click', function(e) {
+            if (e.target === this) {
+                closeTaskModal();
+            }
+        });
     }
-}
+    
+    // ESC键关闭模态框
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') {
+            closeTaskModal();
+        }
+    });
+});
+
+console.log('任务大厅页面已加载');
 </script>
 {% endblock %}

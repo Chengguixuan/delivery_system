@@ -4,46 +4,749 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}校园跑腿系统{% endblock %}</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+    /* ===== 全局基础样式 ===== */
+    * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+    }
+
+    body {
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        line-height: 1.6;
+        color: #333;
+        background-color: #f5f7fa;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .container {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 0 20px;
+        flex: 1;
+    }
+
+    /* ===== 导航栏样式 ===== */
+    .navbar {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 1rem 0;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        position: sticky;
+        top: 0;
+        z-index: 1000;
+    }
+
+    .nav-container {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 0 20px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+
+    .logo {
+        font-size: 1.8rem;
+        font-weight: bold;
+        color: white;
+        text-decoration: none;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .logo i {
+        font-size: 2rem;
+    }
+
+    .nav-links {
+        display: flex;
+        align-items: center;
+        gap: 15px;
+    }
+
+    .nav-links a {
+        color: white;
+        text-decoration: none;
+        padding: 8px 16px;
+        border-radius: 4px;
+        transition: background-color 0.3s;
+        display: flex;
+        align-items: center;
+        gap: 5px;
+    }
+
+    .nav-links a:hover {
+        background-color: rgba(255,255,255,0.1);
+    }
+
+    .welcome {
+        color: white;
+        font-weight: 500;
+        padding: 0 10px;
+    }
+
+    .btn-login, .btn-register, .btn-profile, .btn-logout {
+        padding: 8px 20px;
+        border-radius: 20px;
+        font-weight: 500;
+    }
+
+    .btn-login {
+        background: rgba(255,255,255,0.2);
+    }
+
+    .btn-register {
+        background: white;
+        color: #667eea;
+    }
+
+    .btn-profile {
+        background: rgba(255,255,255,0.1);
+    }
+
+    .btn-logout {
+        background: rgba(255,255,255,0.1);
+    }
+
+    /* ===== 基础按钮样式 ===== */
+    .btn-primary {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 12px 24px;
+        border: none;
+        border-radius: 25px;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        cursor: pointer;
+        font-weight: 600;
+        transition: transform 0.3s, box-shadow 0.3s;
+        font-size: 1rem;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+    }
+
+    .btn-primary:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+    }
+
+    .btn-secondary {
+        background: white;
+        color: #667eea;
+        padding: 12px 24px;
+        border: 2px solid #667eea;
+        border-radius: 25px;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        cursor: pointer;
+        font-weight: 600;
+        transition: all 0.3s;
+        font-size: 1rem;
+    }
+
+    .btn-secondary:hover {
+        background: #667eea;
+        color: white;
+    }
+
+    .btn-block {
+        width: 100%;
+        padding: 14px;
+    }
+
+    .btn-info {
+        background: none;
+        border: none;
+        color: #667eea;
+        cursor: pointer;
+        font-size: 1.2rem;
+        padding: 5px;
+        border-radius: 50%;
+    }
+
+    .btn-info:hover {
+        background: rgba(102, 126, 234, 0.1);
+    }
+
+    /* ===== 认证页面基础样式 ===== */
+    .auth-container {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        min-height: 70vh;
+        padding: 40px 20px;
+    }
+
+    .auth-card {
+        background: white;
+        padding: 40px;
+        border-radius: 15px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        width: 100%;
+        max-width: 450px;
+    }
+
+    .auth-card h2 {
+        text-align: center;
+        margin-bottom: 10px;
+        color: #333;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+    }
+
+    .auth-subtitle {
+        text-align: center;
+        color: #666;
+        margin-bottom: 30px;
+    }
+
+    .auth-form {
+        margin-top: 30px;
+    }
+
+    .form-group {
+        margin-bottom: 25px;
+    }
+
+    .form-group label {
+        display: block;
+        margin-bottom: 8px;
+        font-weight: 600;
+        color: #555;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .form-group input {
+        width: 100%;
+        padding: 12px 15px;
+        border: 2px solid #e1e5eb;
+        border-radius: 8px;
+        font-size: 1rem;
+        transition: border-color 0.3s;
+    }
+
+    .form-group input:focus {
+        outline: none;
+        border-color: #667eea;
+    }
+
+    .form-hint {
+        font-size: 0.85rem;
+        color: #777;
+        margin-top: 5px;
+    }
+
+    .form-error {
+        color: #e74c3c;
+        font-size: 0.9rem;
+        margin-top: 5px;
+        min-height: 20px;
+    }
+
+    .form-info {
+        text-align: center;
+        margin: 15px 0;
+        padding: 10px;
+        background: #f8f9fa;
+        border-radius: 8px;
+        font-size: 0.9rem;
+        color: #666;
+    }
+
+    .form-agreement {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        margin-bottom: 20px;
+    }
+
+    .form-agreement input {
+        margin-top: 3px;
+    }
+
+    .form-agreement label {
+        font-size: 0.9rem;
+        color: #666;
+    }
+
+    .auth-links {
+        text-align: center;
+        margin-top: 25px;
+        padding-top: 25px;
+        border-top: 1px solid #eee;
+    }
+
+    .auth-links a {
+        color: #667eea;
+        text-decoration: none;
+        font-weight: 500;
+    }
+
+    .auth-links a:hover {
+        text-decoration: underline;
+    }
+
+    /* ===== 消息提示 ===== */
+    .flash-messages {
+        margin: 20px 0;
+    }
+
+    .flash {
+        padding: 15px;
+        background: #27ae60;
+        color: white;
+        border-radius: 8px;
+        margin-bottom: 10px;
+        animation: slideIn 0.3s ease-out;
+    }
+
+    .flash-error {
+        background: #e74c3c;
+    }
+
+    .flash-warning {
+        background: #f39c12;
+    }
+
+    .flash-info {
+        background: #3498db;
+    }
+
+    @keyframes slideIn {
+        from {
+            opacity: 0;
+            transform: translateY(-10px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    /* ===== 页脚 ===== */
+    .footer {
+        background: #333;
+        color: white;
+        padding: 30px 0;
+        margin-top: auto;
+    }
+
+    .footer-container {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 0 20px;
+        text-align: center;
+    }
+
+    .footer p {
+        margin-bottom: 10px;
+    }
+
+    /* ===== 模态框基础样式 ===== */
+    .modal {
+        display: none;
+        position: fixed;
+        z-index: 1001;
+        left: 0;
+        top: 0;
+        width: 100%;
+        height: 100%;
+        background-color: rgba(0,0,0,0.5);
+    }
+
+    .modal-content {
+        background-color: white;
+        margin: 5% auto;
+        padding: 30px;
+        border-radius: 15px;
+        width: 90%;
+        max-width: 600px;
+        max-height: 80vh;
+        overflow-y: auto;
+        position: relative;
+        box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+    }
+
+    .close-modal {
+        position: absolute;
+        right: 20px;
+        top: 15px;
+        font-size: 28px;
+        font-weight: bold;
+        color: #999;
+        cursor: pointer;
+        transition: color 0.3s;
+    }
+
+    .close-modal:hover {
+        color: #333;
+    }
+
+    /* ===== 基础任务卡片样式 ===== */
+    .task-card {
+        background: white;
+        border-radius: 12px;
+        padding: 25px;
+        box-shadow: 0 5px 15px rgba(0,0,0,0.08);
+        transition: transform 0.3s, box-shadow 0.3s;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .task-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 8px 25px rgba(0,0,0,0.12);
+    }
+
+    .task-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        margin-bottom: 15px;
+    }
+
+    .task-header h3 {
+        font-size: 1.2rem;
+        color: #333;
+        flex: 1;
+        margin-right: 15px;
+    }
+
+    .task-price {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 6px 15px;
+        border-radius: 20px;
+        font-weight: bold;
+        font-size: 1.1rem;
+        white-space: nowrap;
+    }
+
+    .task-info p {
+        margin-bottom: 10px;
+        color: #666;
+        font-size: 0.95rem;
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+    }
+
+    .task-info i {
+        color: #667eea;
+        margin-top: 3px;
+        min-width: 16px;
+    }
+
+    .task-desc {
+        color: #777;
+        font-size: 0.9rem;
+        line-height: 1.5;
+        margin: 15px 0;
+        padding: 15px;
+        background: #f8f9fa;
+        border-radius: 8px;
+        border-left: 4px solid #667eea;
+    }
+
+    .task-footer {
+        margin-top: auto;
+        padding-top: 20px;
+        border-top: 1px solid #eee;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+
+    .task-status {
+        padding: 6px 12px;
+        border-radius: 15px;
+        font-size: 0.85rem;
+        font-weight: 500;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+    }
+
+    .status-pending {
+        background: #fff3cd;
+        color: #856404;
+        border: 1px solid #ffeaa7;
+    }
+
+    .status-accepted {
+        background: #d1ecf1;
+        color: #0c5460;
+    }
+
+    .status-in_progress {
+        background: #d4edda;
+        color: #155724;
+    }
+
+    .status-waiting_confirm {
+        background: #fff3cd;
+        color: #856404;
+    }
+
+    .status-completed {
+        background: #d4edda;
+        color: #155724;
+    }
+
+    .status-complaint {
+        background: #f8d7da;
+        color: #721c24;
+    }
+
+    /* ===== 基础任务操作按钮 ===== */
+    .btn-accept {
+        background: linear-gradient(135deg, #27ae60 0%, #2ecc71 100%);
+        color: white;
+        border: none;
+        padding: 8px 16px;
+        border-radius: 6px;
+        cursor: pointer;
+        font-weight: 500;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        transition: all 0.3s;
+    }
+
+    .btn-accept:hover:not(:disabled) {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 10px rgba(39, 174, 96, 0.3);
+    }
+
+    .btn-accept:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+
+    .btn-details {
+        background: #f8f9fa;
+        color: #667eea;
+        border: 1px solid #e1e5eb;
+        padding: 8px 16px;
+        border-radius: 6px;
+        cursor: pointer;
+        font-weight: 500;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        transition: all 0.3s;
+    }
+
+    .btn-details:hover {
+        background: #667eea;
+        color: white;
+        border-color: #667eea;
+    }
+
+    .btn-sm {
+        padding: 8px 16px;
+        font-size: 0.9rem;
+    }
+
+    .btn-warning {
+        background: #f39c12;
+        color: white;
+        border: none;
+        padding: 8px 16px;
+        border-radius: 6px;
+        cursor: pointer;
+        font-weight: 500;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        transition: all 0.3s;
+    }
+
+    .btn-warning:hover {
+        background: #e67e22;
+        transform: translateY(-1px);
+    }
+
+    .btn-success {
+        background: #27ae60;
+        color: white;
+        border: none;
+        padding: 8px 16px;
+        border-radius: 6px;
+        cursor: pointer;
+        font-weight: 500;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        transition: all 0.3s;
+    }
+
+    .btn-success:hover {
+        background: #229954;
+        transform: translateY(-1px);
+    }
+
+    /* ===== 基础任务列表样式 ===== */
+    .no-tasks {
+        text-align: center;
+        padding: 60px 20px;
+        background: white;
+        border-radius: 15px;
+        box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+    }
+
+    .no-tasks i {
+        color: #ddd;
+        margin-bottom: 20px;
+    }
+
+    .no-tasks h3 {
+        margin-bottom: 10px;
+        color: #666;
+    }
+
+    .no-tasks p {
+        color: #888;
+        margin-bottom: 25px;
+    }
+
+    .task-full-desc {
+        padding: 15px;
+        background: #f8f9fa;
+        border-radius: 8px;
+        margin: 10px 0;
+        line-height: 1.6;
+        white-space: pre-wrap;
+    }
+
+    /* ===== 宿舍楼选择组 ===== */
+    .dormitory-select-group {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+        margin-top: 10px;
+    }
+
+    .dormitory-select-group select {
+        width: 100%;
+        padding: 10px;
+        border: 2px solid #e1e5eb;
+        border-radius: 6px;
+        background: white;
+    }
+
+    .dormitory-select-group select:focus {
+        outline: none;
+        border-color: #667eea;
+    }
+
+    /* ===== 问号按钮样式 ===== */
+    .btn-info {
+        background: #17a2b8;
+        color: white;
+        border: none;
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 18px;
+        transition: all 0.3s;
+        margin-left: 10px;
+    }
+
+    .btn-info:hover {
+        background: #138496;
+        transform: scale(1.1);
+        box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+    }
+
+    /* ===== 响应式基础调整 ===== */
+    @media (max-width: 768px) {
+        .modal-content {
+            margin: 10% auto;
+            width: 95%;
+            padding: 20px;
+        }
+        
+        .dormitory-select-group {
+            grid-template-columns: 1fr;
+        }
+    }
+    </style>
+    {% block styles %}{% endblock %}
 </head>
 <body>
+    <!-- 导航栏 -->
     <nav class="navbar">
         <div class="nav-container">
             <a href="{{ url_for('home') }}" class="logo">
-                <i class="fas fa-running"></i> 校园跑腿
+                <i class="fas fa-running"></i>
+                校园跑腿
             </a>
-            
             <div class="nav-links">
-                <a href="{{ url_for('home') }}">首页</a>
-                
-                {% if session.user_id %}
-                    <span class="welcome">欢迎，{{ session.username }}</span>
+                {% if session.get('user_id') %}
+                    <span class="welcome">欢迎，{{ session.get('username', '用户') }}</span>
                     <a href="{{ url_for('profile') }}" class="btn-profile">
-                        <i class="fas fa-user-circle"></i> 个人中心
+                        <i class="fas fa-user"></i>个人中心
                     </a>
+                    <a href="{{ url_for('task_hall') }}" class="btn-profile">
+                        <i class="fas fa-tasks"></i>任务大厅
+                    </a>
+                    <a href="{{ url_for('my_tasks') }}" class="btn-profile">
+                        <i class="fas fa-clipboard-list"></i>我的任务
+                    </a>
+                    <a href="{{ url_for('create_task_page') }}" class="btn-profile">
+                        <i class="fas fa-plus-circle"></i> 发布任务
+                    </a>
+                    {% if session.get('role') == 'admin' %}
+                    <a href="{{ url_for('admin_dashboard') }}" class="btn-profile">
+                        <i class="fas fa-shield-alt"></i>管理后台
+                    </a>
+                    {% endif %}
                     <a href="{{ url_for('logout') }}" class="btn-logout">
-                        <i class="fas fa-sign-out-alt"></i> 退出
+                        <i class="fas fa-sign-out-alt"></i>退出
                     </a>
                 {% else %}
                     <a href="{{ url_for('show_login') }}" class="btn-login">
-                        <i class="fas fa-sign-in-alt"></i> 登录
+                        <i class="fas fa-sign-in-alt"></i>登录
                     </a>
                     <a href="{{ url_for('show_register') }}" class="btn-register">
-                        <i class="fas fa-user-plus"></i> 注册
+                        <i class="fas fa-user-plus"></i>注册
                     </a>
                 {% endif %}
             </div>
         </div>
     </nav>
 
+    <!-- 主内容区域 -->
     <main class="container">
-        <!-- 消息提示 -->
-        {% with messages = get_flashed_messages() %}
+        {% with messages = get_flashed_messages(with_categories=true) %}
             {% if messages %}
                 <div class="flash-messages">
-                    {% for message in messages %}
-                        <div class="flash">{{ message }}</div>
+                    {% for category, message in messages %}
+                        <div class="flash flash-{{ category if category != 'message' else 'success' }}">{{ message }}</div>
                     {% endfor %}
                 </div>
             {% endif %}
@@ -52,13 +755,136 @@
         {% block content %}{% endblock %}
     </main>
 
+    <!-- 页脚 -->
     <footer class="footer">
         <div class="footer-container">
-            <p>&copy; 2025 校园跑腿系统 | 大学生互助服务平台</p>
+            <p>&copy; 2024 校园跑腿系统</p>
         </div>
     </footer>
 
-    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    <!-- 全局通用JavaScript -->
+    <script>
+    // ===== 全局通用JavaScript =====
+    document.addEventListener('DOMContentLoaded', function() {
+        // 1. 自动关闭flash消息
+        const flashMessages = document.querySelectorAll('.flash');
+        flashMessages.forEach(flash => {
+            setTimeout(() => {
+                flash.style.opacity = '0';
+                flash.style.transition = 'opacity 0.5s';
+                setTimeout(() => flash.remove(), 500);
+            }, 3000);
+        });
+        
+        // 2. 表单提交确认
+        const confirmForms = document.querySelectorAll('form[data-confirm]');
+        confirmForms.forEach(form => {
+            form.addEventListener('submit', function(e) {
+                const message = this.getAttribute('data-confirm');
+                if (message && !confirm(message)) {
+                    e.preventDefault();
+                }
+            });
+        });
+        
+        // 3. 密码显示/隐藏切换
+        const passwordToggles = document.querySelectorAll('.password-toggle');
+        passwordToggles.forEach(toggle => {
+            toggle.addEventListener('click', function() {
+                const input = this.previousElementSibling;
+                if (input.type === 'password') {
+                    input.type = 'text';
+                    this.innerHTML = '<i class="fas fa-eye-slash"></i>';
+                } else {
+                    input.type = 'password';
+                    this.innerHTML = '<i class="fas fa-eye"></i>';
+                }
+            });
+        });
+        
+        console.log('校园跑腿系统已加载');
+    });
+
+    // ===== 全局通用函数 =====
+
+    // 通用API请求函数
+    async function makeRequest(url, method = 'GET', data = null) {
+        const options = {
+            method: method,
+            headers: {
+                'Content-Type': 'application/json',
+            }
+        };
+        
+        if (data) {
+            options.body = JSON.stringify(data);
+        }
+        
+        try {
+            const response = await fetch(url, options);
+            return await response.json();
+        } catch (error) {
+            console.error('请求失败:', error);
+            return { success: false, message: '网络请求失败' };
+        }
+    }
+
+    // 显示消息
+    function showMessage(message, type = 'success') {
+        const messageDiv = document.createElement('div');
+        messageDiv.className = `flash flash-${type}`;
+        messageDiv.textContent = message;
+        
+        const container = document.querySelector('.container') || document.body;
+        const firstChild = container.firstChild;
+        if (firstChild) {
+            container.insertBefore(messageDiv, firstChild);
+        } else {
+            container.appendChild(messageDiv);
+        }
+        
+        setTimeout(() => {
+            messageDiv.remove();
+        }, 3000);
+    }
+
+    // 验证表单
+    function validateForm(form) {
+        let isValid = true;
+        const inputs = form.querySelectorAll('input[required], select[required], textarea[required]');
+        
+        inputs.forEach(input => {
+            input.classList.remove('error');
+            const errorSpan = input.nextElementSibling?.classList.contains('form-error') 
+                ? input.nextElementSibling 
+                : null;
+            
+            if (!input.value.trim()) {
+                isValid = false;
+                input.classList.add('error');
+                if (errorSpan) {
+                    errorSpan.textContent = '此字段为必填项';
+                }
+            }
+        });
+        
+        return isValid;
+    }
+
+    // 加载动画
+    function showLoading(element) {
+        const originalContent = element.innerHTML;
+        element.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 处理中...';
+        element.disabled = true;
+        return originalContent;
+    }
+
+    function hideLoading(element, originalContent) {
+        element.innerHTML = originalContent;
+        element.disabled = false;
+    }
+    </script>
+
     {% block scripts %}{% endblock %}
 </body>
 </html>
