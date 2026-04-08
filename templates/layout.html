@@ -97,13 +97,9 @@
         font-weight: 500;
     }
 
-    .btn-login {
+    .btn-login, .btn-register {
         background: rgba(255,255,255,0.2);
-    }
-
-    .btn-register {
-        background: white;
-        color: #667eea;
+        color: white;
     }
 
     .btn-profile {
@@ -692,6 +688,27 @@
         
         .dormitory-select-group {
             grid-template-columns: 1fr;
+        }
+
+        .nav-links a,
+        .nav-links a:link,
+        .nav-links a:visited,
+        .nav-links a:hover,
+        .nav-links a:active,
+        .nav-links a:focus {
+            color: white !important;
+            text-decoration: none !important;
+            opacity: 1 !important;
+        }
+
+        .nav-links a.btn-register {
+            color: #667eea !important;
+            background: white !important;
+        }
+
+        .nav-links a.btn-register:hover {
+            color: white !important;
+            background: #667eea !important;
         }
     }
     </style>

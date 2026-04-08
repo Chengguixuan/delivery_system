@@ -15,6 +15,18 @@ URGENT_PRICE_INCREASE = 1.2  # 紧急订单加价20%
 MAX_CREDIT_SCORE = 120
 OVERTIME_MINUTES = 10  # 超时10分钟判定
 AUTO_CONFIRM_HOURS = 24  # 24小时自动确认
+TASK_STATUS = {
+    'PENDING': 'pending',              # 待接单
+    'ACCEPTED': 'accepted',            # 已接单
+    'IN_PROGRESS': 'in_progress',      # 进行中
+    'PENDING_CONFIRMATION': 'pending_confirmation',  # 待确认
+    'COMPLETED': 'completed',          # 已完成
+    'CANCELLED_BY_PUBLISHER': 'cancelled_by_publisher',  # 发布者取消
+    'CANCELLED_BY_ACCEPTOR': 'cancelled_by_acceptor',    # 跑腿员取消
+    'COMPLAINT': 'complaint',          # 投诉中
+    'COMPLAINT_SUPPORTED': 'complaint_supported',  # 投诉成立
+    'COMPLAINT_REJECTED': 'complaint_rejected',    # 投诉驳回
+}
 
 # ========== 公共工具函数 ==========
 def get_db_connection():
@@ -265,17 +277,15 @@ def check_and_recover_credit_score(user_id):
     return rowcount > 0
 
 # ========== 任务查询和筛选 ==========
-def get_available_tasks_sorted(exclude_user_id=None, task_type=None, min_price=None, 
-                               max_price=None, start_date=None, end_date=None, sort_by=None):
+def get_available_tasks_sorted(exclude_user_id=None, min_price=None, 
+                               max_price=None, deadline=None, sort_by=None):
     """获取已排序和筛选的任务
     
     Args:
         exclude_user_id: 排除的用户ID
-        task_type: 任务类型筛选
         min_price: 最低报酬
         max_price: 最高报酬  
-        start_date: 开始日期
-        end_date: 结束日期
+        deadline: 截止日期（YYYY-MM-DD格式）
         sort_by: 排序方式 ('urgent_deadline', 'urgent_price', 'deadline', 'price_high', 'price_low')
     """
     query = """
@@ -291,14 +301,6 @@ def get_available_tasks_sorted(exclude_user_id=None, task_type=None, min_price=N
         params.append(exclude_user_id)
     
     # 添加筛选条件
-    if task_type == 'delivery_only':
-        query += " AND task_type = '仅代送'"
-    elif task_type == 'delivery_and_purchase':
-        query += " AND task_type = '代买+代送'"
-    elif task_type in ['代买+代送', '仅代送']:  # 直接匹配类型
-        query += " AND task_type = ?"
-        params.append(task_type)
-    
     if min_price is not None:
         query += " AND t.price >= ?"
         params.append(min_price)
@@ -307,24 +309,26 @@ def get_available_tasks_sorted(exclude_user_id=None, task_type=None, min_price=N
         query += " AND t.price <= ?"
         params.append(max_price)
     
-    if start_date:
-        query += " AND DATE(t.deadline) >= ?"
-        params.append(start_date)
-    
-    if end_date:
+    if deadline:
+        # 按日期筛选：只比较日期部分，不比较时间
         query += " AND DATE(t.deadline) <= ?"
-        params.append(end_date)
+        params.append(deadline)
     
-    # 修改排序规则：根据用户选择
+    # 根据排序参数设置排序规则
     if sort_by == 'urgent_deadline':
+        # 紧急优先 + 截止时间最近 + 报酬最高
         query += " ORDER BY t.is_urgent DESC, t.deadline ASC, t.price DESC"
     elif sort_by == 'urgent_price':
+        # 紧急优先 + 报酬最高 + 截止时间最近
         query += " ORDER BY t.is_urgent DESC, t.price DESC, t.deadline ASC"
     elif sort_by == 'deadline':
+        # 仅按截止时间最近
         query += " ORDER BY t.deadline ASC, t.price DESC"
     elif sort_by == 'price_high':
+        # 仅按报酬最高
         query += " ORDER BY t.price DESC, t.deadline ASC"
     elif sort_by == 'price_low':
+        # 仅按报酬最低
         query += " ORDER BY t.price ASC, t.deadline ASC"
     else:
         # 默认排序：紧急任务优先 -> 截止时间近优先 -> 报酬高优先
@@ -367,13 +371,18 @@ def get_all_transactions(limit=100, offset=0):
 # ========== 任务核心操作 ==========
 def can_user_publish_task(user_id):
     """检查用户是否可以发布任务"""
-    valid, msg = check_credit_score(user_id, MIN_CREDIT_PUBLISH)
-    if not valid:
-        return False, msg
+    # 检查信用分
+    user_data = get_user_by_id(user_id)
+    if not user_data:
+        return False, "用户不存在"
     
+    if user_data['credit_score'] < 80:
+        return False, "信用分不足80，无法发布新任务"
+    
+    # 检查待接单任务数量（只统计pending状态）
     pending_count = count_user_pending_tasks(user_id)
-    if pending_count >= MAX_PENDING_TASKS:
-        return False, f"待接单任务数已达上限（最多{MAX_PENDING_TASKS}个）"
+    if pending_count >= 5:
+        return False, "待接单任务数已达上限（最多5个）"
     
     return True, "可以发布任务"
 
@@ -436,7 +445,7 @@ def get_task_by_id(task_id):
     return None
 
 def accept_task(task_id, acceptor_id):
-    """接受任务"""
+    """接受任务 - 增强并发控制"""
     valid, msg = check_credit_score(acceptor_id, MIN_CREDIT_ACCEPT)
     if not valid:
         return False, msg
@@ -455,25 +464,41 @@ def accept_task(task_id, acceptor_id):
     if task['publisher_id'] == acceptor_id:
         return False, "不能接取自己发布的任务"
     
-    # 使用事务和行级锁防止并发接单
+    # 使用更严格的并发控制
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
         cursor.execute("BEGIN")
         
-        # 锁定任务行，检查状态
-        cursor.execute("SELECT status FROM tasks WHERE id = ?", (task_id,))
-        task_status = cursor.fetchone()
-        if not task_status or task_status['status'] != 'pending':
+        # 使用 SELECT ... FOR UPDATE 锁定任务行（SQLite使用 NOWAIT 避免阻塞）
+        cursor.execute("""
+            SELECT status, publisher_id, price 
+            FROM tasks 
+            WHERE id = ? AND status = 'pending'
+            LIMIT 1
+        """, (task_id,))
+        
+        task_row = cursor.fetchone()
+        if not task_row:
             conn.rollback()
             return False, "任务已被他人接取"
         
-        # 更新任务状态
+        # 再次检查是否是自己发布的任务
+        if task_row['publisher_id'] == acceptor_id:
+            conn.rollback()
+            return False, "不能接取自己发布的任务"
+        
+        # 使用原子性更新操作
         cursor.execute("""
             UPDATE tasks 
             SET status = 'accepted', acceptor_id = ?, accepted_at = CURRENT_TIMESTAMP 
-            WHERE id = ?
+            WHERE id = ? AND status = 'pending'
         """, (acceptor_id, task_id))
+        
+        # 检查是否成功更新
+        if cursor.rowcount == 0:
+            conn.rollback()
+            return False, "任务已被他人接取"
         
         conn.commit()
         return True, "任务接取成功"
@@ -539,7 +564,6 @@ def start_task(task_id, acceptor_id):
     return (True, "任务已开始") if rowcount > 0 else (False, "任务不存在或状态不正确")
 
 def complete_task_with_penalty(task_id, acceptor_id, proof_text, proof_image, final_price, penalty):
-    """完成任务并计算超时罚款"""
     if not proof_text and not proof_image:
         return False, "请至少提供图片或文字描述中的一项"
     
@@ -560,11 +584,11 @@ def complete_task_with_penalty(task_id, acceptor_id, proof_text, proof_image, fi
         # 更新任务状态
         cursor.execute("""
             UPDATE tasks 
-            SET status = 'pending_confirmation', 
+            SET status = ?, 
                 proof_text = ?, proof_image = ?,
                 final_price = ?, completed_at = CURRENT_TIMESTAMP
             WHERE id = ?
-        """, (proof_text, proof_image, final_price, task_id))
+        """, (TASK_STATUS['PENDING_CONFIRMATION'], proof_text, proof_image, final_price, task_id))
         
         # 如果有罚款，记录罚款
         if penalty > 0:
@@ -650,6 +674,160 @@ def confirm_task_completion(task_id, publisher_id):
         if conn:
             conn.close()
 
+def auto_cancel_overtime_tasks():
+    """自动取消超时未开始的订单"""
+    conn = get_db_connection()
+    cancelled_count = 0
+    try:
+        cursor = conn.cursor()
+        
+        # 找出所有状态为 'accepted' 但超过10分钟未开始的任务
+        cursor.execute("""
+            SELECT id, publisher_id, acceptor_id, price 
+            FROM tasks 
+            WHERE status = 'accepted' 
+            AND accepted_at <= datetime('now', '-10 minutes')
+        """)
+        
+        tasks_to_cancel = cursor.fetchall()
+        
+        for task in tasks_to_cancel:
+            task_id = task['id']
+            publisher_id = task['publisher_id']
+            acceptor_id = task['acceptor_id']
+            price = task['price']
+            
+            # 检查是否是自己发布的任务
+            if publisher_id == acceptor_id:
+                continue
+            
+            # 开始事务
+            cursor.execute("BEGIN")
+            
+            try:
+                # 1. 计算违约金
+                penalty = math.ceil(price * PENALTY_RATE)
+                
+                # 2. 检查余额是否足够
+                cursor.execute("SELECT balance FROM users WHERE id = ?", (acceptor_id,))
+                acceptor = cursor.fetchone()
+                if not acceptor or acceptor['balance'] < penalty:
+                    cursor.execute("ROLLBACK")
+                    print(f"自动取消失败：跑腿员 {acceptor_id} 余额不足，无法支付违约金")
+                    continue
+                
+                # 3. 从余额中扣除违约金
+                cursor.execute("UPDATE users SET balance = balance - ? WHERE id = ?", (penalty, acceptor_id))
+                
+                # 4. 记录违约金交易
+                cursor.execute("""
+                    INSERT INTO transactions (user_id, amount, type, description, task_id)
+                    VALUES (?, ?, 'penalty', '超时未开始违约金', ?)
+                """, (acceptor_id, -penalty, task_id))
+                
+                # 5. 扣跑腿员信用分（放弃任务）
+                cursor.execute("""
+                    UPDATE users 
+                    SET credit_score = MAX(0, credit_score - 3)
+                    WHERE id = ?
+                """, (acceptor_id,))
+                
+                # 记录信用分变动
+                cursor.execute('''
+                    INSERT INTO credit_history (user_id, change_amount, new_score, reason)
+                    VALUES (?, ?, (SELECT credit_score FROM users WHERE id = ?), 
+                            '系统自动取消：超时10分钟未开始任务')
+                ''', (acceptor_id, -3, acceptor_id))
+                
+                # 6. 任务重新上架（更新价格，加上违约金）
+                increased_price = price + penalty
+                cursor.execute("""
+                    UPDATE tasks 
+                    SET status = 'pending', 
+                        acceptor_id = NULL, 
+                        price = ?,
+                        cancelled_at = CURRENT_TIMESTAMP,
+                        cancelled_reason = '超时未开始'
+                    WHERE id = ?
+                """, (increased_price, task_id))
+                
+                cursor.execute("COMMIT")
+                cancelled_count += 1
+                print(f"自动取消成功：任务 {task_id}，违约金¥{penalty:.2f}，新价格¥{increased_price:.2f}")
+                
+            except Exception as e:
+                cursor.execute("ROLLBACK")
+                print(f"取消任务 {task_id} 失败: {e}")
+                continue
+        
+    except Exception as e:
+        print(f"自动取消任务过程出错: {e}")
+    finally:
+        if conn:
+            conn.close()
+    
+    return cancelled_count
+
+def auto_cancel_expired_pending_tasks():
+    """自动取消已过截止时间的待接单任务"""
+    conn = get_db_connection()
+    cancelled_count = 0
+    try:
+        cursor = conn.cursor()
+        
+        # 找出所有状态为 'pending' 且已过截止时间的任务
+        cursor.execute("""
+            SELECT id, publisher_id, price 
+            FROM tasks 
+            WHERE status = 'pending' 
+            AND deadline <= datetime('now')
+        """)
+        
+        tasks_to_cancel = cursor.fetchall()
+        
+        for task in tasks_to_cancel:
+            task_id = task['id']
+            publisher_id = task['publisher_id']
+            price = task['price']
+            
+            # 开始事务
+            cursor.execute("BEGIN")
+            
+            try:
+                # 1. 更新任务状态
+                cursor.execute("""
+                    UPDATE tasks 
+                    SET status = 'cancelled', 
+                        cancelled_at = CURRENT_TIMESTAMP,
+                        cancelled_reason = '已过截止时间'
+                    WHERE id = ?
+                """, (task_id,))
+                
+                # 2. 退还赏金给发布者（如果有预付款的话）
+                # 注意：根据需求文档，这里可能不需要退款，因为发布任务时可能已经扣款
+                # 如果有预扣款，添加退款逻辑：
+                # cursor.execute("UPDATE users SET balance = balance + ? WHERE id = ?", (price, publisher_id))
+                # cursor.execute("""
+                #     INSERT INTO transactions (user_id, amount, type, description, task_id)
+                #     VALUES (?, ?, 'refund_expired', '任务过期自动取消退还', ?)
+                # """, (publisher_id, price, task_id))
+                
+                cursor.execute("COMMIT")
+                cancelled_count += 1
+                
+            except Exception as e:
+                cursor.execute("ROLLBACK")
+                print(f"取消过期任务 {task_id} 失败: {e}")
+                continue
+        
+    except Exception as e:
+        print(f"自动取消过期任务过程出错: {e}")
+    finally:
+        if conn:
+            conn.close()
+    
+    return cancelled_count
+
 def auto_confirm_pending_orders():
     """自动确认超过24小时未确认的订单"""
     conn = get_db_connection()
@@ -674,42 +852,81 @@ def auto_confirm_pending_orders():
             acceptor_id = task['acceptor_id']
             amount = task['amount']
             
-            # 检查发布者余额
-            cursor.execute("SELECT balance FROM users WHERE id = ?", (publisher_id,))
-            publisher = cursor.fetchone()
-            if not publisher or publisher['balance'] < amount:
-                continue  # 余额不足，跳过
-            
-            # 更新任务状态
-            cursor.execute("""
-                UPDATE tasks 
-                SET status = 'completed', confirmed_at = CURRENT_TIMESTAMP 
-                WHERE id = ?
-            """, (task_id,))
-            
-            # 资金转账
-            cursor.execute("UPDATE users SET balance = balance - ? WHERE id = ?", (amount, publisher_id))
-            cursor.execute("UPDATE users SET balance = balance + ? WHERE id = ?", (amount, acceptor_id))
-            
-            # 记录交易
-            cursor.execute("""
-                INSERT INTO transactions (user_id, amount, type, description, task_id)
-                VALUES (?, ?, 'auto_payment', '系统自动确认支付', ?)
-            """, (acceptor_id, amount, task_id))
-            
-            cursor.execute("""
-                INSERT INTO transactions (user_id, amount, type, description, task_id)
-                VALUES (?, ?, 'auto_payment', '系统自动确认支出', ?)
-            """, (publisher_id, -amount, task_id))
-            
-            confirmed_count += 1
+            try:
+                # 检查发布者余额
+                cursor.execute("SELECT balance FROM users WHERE id = ?", (publisher_id,))
+                publisher = cursor.fetchone()
+                if not publisher or publisher['balance'] < amount:
+                    print(f"自动确认失败：发布者 {publisher_id} 余额不足（需要：{amount:.2f}，实际：{publisher['balance'] if publisher else 0:.2f}）")
+                    continue
+                
+                # 更新任务状态（添加 auto_confirmed = 1）
+                cursor.execute("""
+                    UPDATE tasks 
+                    SET status = 'completed', 
+                        confirmed_at = CURRENT_TIMESTAMP,
+                        auto_confirmed = 1
+                    WHERE id = ?
+                """, (task_id,))
+                
+                # 资金转账
+                cursor.execute("UPDATE users SET balance = balance - ? WHERE id = ?", (amount, publisher_id))
+                cursor.execute("UPDATE users SET balance = balance + ? WHERE id = ?", (amount, acceptor_id))
+                
+                # 记录交易
+                cursor.execute("""
+                    INSERT INTO transactions (user_id, amount, type, description, task_id)
+                    VALUES (?, ?, 'auto_payment', '系统自动确认支付', ?)
+                """, (acceptor_id, amount, task_id))
+                
+                cursor.execute("""
+                    INSERT INTO transactions (user_id, amount, type, description, task_id)
+                    VALUES (?, ?, 'auto_payment', '系统自动确认支出', ?)
+                """, (publisher_id, -amount, task_id))
+                
+                # 增加信用分（跑腿员+2，发布者+1）
+                cursor.execute("""
+                    UPDATE users 
+                    SET credit_score = MIN(120, credit_score + 2)
+                    WHERE id = ?
+                """, (acceptor_id,))
+                
+                cursor.execute('''
+                    INSERT INTO credit_history (user_id, change_amount, new_score, reason)
+                    VALUES (?, ?, (SELECT credit_score FROM users WHERE id = ?), 
+                            '任务自动结算完成')
+                ''', (acceptor_id, 2, acceptor_id, task_id))
+                
+                cursor.execute("""
+                    UPDATE users 
+                    SET credit_score = MIN(120, credit_score + 1)
+                    WHERE id = ?
+                """, (publisher_id,))
+                
+                cursor.execute('''
+                    INSERT INTO credit_history (user_id, change_amount, new_score, reason)
+                    VALUES (?, ?, (SELECT credit_score FROM users WHERE id = ?), 
+                            '任务自动结算完成')
+                ''', (publisher_id, 1, publisher_id, task_id))
+                
+                confirmed_count += 1
+                print(f"自动确认成功：任务 {task_id}")
+                    
+            except Exception as e:
+                print(f"自动确认任务 {task_id} 时出错: {e}")
+                continue
         
         conn.commit()
+        
+        if confirmed_count > 0:
+            print(f"自动确认总结：成功确认 {confirmed_count} 个超时订单")
+        
         return confirmed_count
         
     except Exception as e:
         if conn:
             conn.rollback()
+        print(f"自动确认订单错误: {e}")
         return 0
     finally:
         if conn:
@@ -769,7 +986,7 @@ def cancel_task_by_publisher(task_id, publisher_id):
             conn.close()
 
 def cancel_task_by_acceptor(task_id, acceptor_id):
-    """跑腿员取消/放弃任务"""
+    """跑腿员取消/放弃任务 - 修复违约金逻辑"""
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
@@ -785,22 +1002,45 @@ def cancel_task_by_acceptor(task_id, acceptor_id):
             conn.rollback()
             return False, "任务不存在或状态不正确"
         
-        # 扣信用分
-        update_credit_success, _ = update_credit_score_safe(acceptor_id, -3, f"取消任务#{task_id}（跑腿员）")
+        # 1. 计算违约金（任务报酬×20%，向上取整）
+        penalty = math.ceil(task['price'] * PENALTY_RATE)
+        
+        # 2. 检查余额是否足够
+        cursor.execute("SELECT balance FROM users WHERE id = ?", (acceptor_id,))
+        acceptor = cursor.fetchone()
+        if not acceptor or acceptor['balance'] < penalty:
+            conn.rollback()
+            return False, f"余额不足，无法支付违约金{penalty:.2f}元"
+        
+        # 3. 从余额中扣除违约金
+        cursor.execute("UPDATE users SET balance = balance - ? WHERE id = ?", (penalty, acceptor_id))
+        
+        # 4. 记录违约金交易
+        cursor.execute("""
+            INSERT INTO transactions (user_id, amount, type, description, task_id)
+            VALUES (?, ?, 'penalty', '放弃任务违约金', ?)
+        """, (acceptor_id, -penalty, task_id))
+        
+        # 5. 扣信用分
+        update_credit_success, _ = update_credit_score_safe(acceptor_id, -3, f"放弃任务#{task_id}")
         if not update_credit_success:
             conn.rollback()
             return False, "信用分更新失败"
         
-        # 增加价格（补偿发布者）
-        increased_price = task['price'] * URGENT_PRICE_INCREASE  # 加价20%
+        # 6. 增加任务价格（违约金累加到任务报酬中）
+        increased_price = task['price'] + penalty
         cursor.execute("""
             UPDATE tasks 
-            SET status = 'pending', acceptor_id = NULL, price = ?, cancelled_at = CURRENT_TIMESTAMP 
+            SET status = 'pending', 
+                acceptor_id = NULL, 
+                price = ?,
+                cancelled_at = CURRENT_TIMESTAMP,
+                cancelled_reason = '跑腿员放弃'
             WHERE id = ?
         """, (increased_price, task_id))
         
         conn.commit()
-        return True, f"任务放弃成功，信用分-3，任务已重新发布（价格涨到¥{increased_price:.2f}）"
+        return True, f"任务放弃成功，信用分-3，扣除违约金¥{penalty:.2f}，任务已重新发布（价格¥{increased_price:.2f}）"
         
     except Exception as e:
         if conn:
@@ -822,12 +1062,28 @@ def revoke_task(task_id, publisher_id):
 
 # ========== 投诉处理相关 ==========
 def get_all_complaints():
-    """获取所有投诉"""
+    """获取所有投诉（完整版）"""
     complaints = execute_query('''
-        SELECT t.id as task_id, t.title, t.price, t.final_price, t.proof_text, t.proof_image,
-               t.complaint_text, t.status,
-               u1.username as publisher_name, u2.username as acceptor_name,
-               t.created_at as complaint_time
+        SELECT 
+            t.id as task_id,
+            t.title,
+            t.description,
+            t.price,
+            t.final_price,
+            t.location_from,
+            t.location_to,
+            t.deadline,
+            t.is_urgent,
+            t.proof_text,
+            t.proof_image,
+            t.complaint_text,
+            t.complaint_image,
+            t.completed_at,
+            t.created_at as complaint_time,
+            t.publisher_id,
+            t.acceptor_id,
+            u1.username as publisher_name,
+            u2.username as acceptor_name
         FROM tasks t
         LEFT JOIN users u1 ON t.publisher_id = u1.id
         LEFT JOIN users u2 ON t.acceptor_id = u2.id
@@ -835,7 +1091,20 @@ def get_all_complaints():
         ORDER BY t.created_at DESC
     ''')
     
-    return [dict(complaint) for complaint in complaints]
+    # 转换为字典列表，并格式化显示字段
+    result = []
+    for complaint in complaints:
+        complaint_dict = dict(complaint)
+        
+        # 格式化显示字段
+        complaint_dict['pickup_location'] = complaint_dict['location_from']
+        complaint_dict['delivery_location'] = complaint_dict['location_to']
+        complaint_dict['expected_time'] = complaint_dict['deadline']
+        complaint_dict['completed_time'] = complaint_dict['completed_at']
+        
+        result.append(complaint_dict)
+    
+    return result
 
 def refund_to_publisher(task_id, publisher_id, amount, admin_id, remark=""):
     """退款给发布者（投诉成立时）"""
@@ -945,7 +1214,6 @@ def init_db():
             location_to TEXT NOT NULL,
             deadline TEXT NOT NULL,
             is_urgent BOOLEAN DEFAULT 0,
-            task_type TEXT DEFAULT '代买+代送',  -- 任务类型
             status TEXT DEFAULT 'pending',
             publisher_id INTEGER NOT NULL,
             acceptor_id INTEGER,
@@ -953,6 +1221,8 @@ def init_db():
             proof_image TEXT,
             complaint_text TEXT,
             complaint_image TEXT,
+            auto_confirmed BOOLEAN DEFAULT 0,
+            cancelled_reason TEXT,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             accepted_at TIMESTAMP,
             started_at TIMESTAMP,

@@ -562,17 +562,17 @@
             <label><i class="fas fa-money-bill-wave"></i> 报酬范围：</label>
             <div class="price-range">
                 <input type="number" id="minPrice" placeholder="最低" min="0" 
-                       value="{{ current_filters.min_price or '' }}">
+                       value="{{ request.args.get('min_price', '') }}">
                 <span> - </span>
                 <input type="number" id="maxPrice" placeholder="最高" min="0" 
-                       value="{{ current_filters.max_price or '' }}">
+                       value="{{ request.args.get('max_price', '') }}">
             </div>
         </div>
         
         <div class="filter-group">
             <label><i class="fas fa-calendar-alt"></i> 截止日期：</label>
             <div class="deadline-filter">
-                <input type="date" id="deadline" value="{{ current_filters.deadline or '' }}">
+                <input type="date" id="deadline" value="{{ request.args.get('deadline', '') }}">
             </div>
         </div>
     </div>
@@ -581,19 +581,19 @@
         <div class="filter-group">
             <label><i class="fas fa-sort-amount-down"></i> 排序：</label>
             <select id="sortBy">
-                <option value="urgent_deadline" {% if current_filters.sort == 'urgent_deadline' or not current_filters.sort %}selected{% endif %}>
+                <option value="urgent_deadline" {% if request.args.get('sort', 'urgent_deadline') == 'urgent_deadline' %}selected{% endif %}>
                     紧急优先+时间最近
                 </option>
-                <option value="urgent_price" {% if current_filters.sort == 'urgent_price' %}selected{% endif %}>
+                <option value="urgent_price" {% if request.args.get('sort') == 'urgent_price' %}selected{% endif %}>
                     紧急优先+报酬最高
                 </option>
-                <option value="deadline" {% if current_filters.sort == 'deadline' %}selected{% endif %}>
+                <option value="deadline" {% if request.args.get('sort') == 'deadline' %}selected{% endif %}>
                     仅按截止时间
                 </option>
-                <option value="price_high" {% if current_filters.sort == 'price_high' %}selected{% endif %}>
+                <option value="price_high" {% if request.args.get('sort') == 'price_high' %}selected{% endif %}>
                     仅按报酬最高
                 </option>
-                <option value="price_low" {% if current_filters.sort == 'price_low' %}selected{% endif %}>
+                <option value="price_low" {% if request.args.get('sort') == 'price_low' %}selected{% endif %}>
                     仅按报酬最低
                 </option>
             </select>
@@ -697,15 +697,16 @@ function applyFilters() {
         return;
     }
     
+    // 构建查询参数
     const params = new URLSearchParams();
     
-    if (taskType !== 'all') params.set('type', taskType);
     if (minPrice) params.set('min_price', minPrice);
     if (maxPrice) params.set('max_price', maxPrice);
     if (deadline) params.set('deadline', deadline);
     params.set('sort', sortBy);
     
-    window.location.search = params.toString();
+    // 重定向到带参数的URL
+    window.location.href = window.location.pathname + '?' + params.toString();
 }
 
 // 重置筛选
@@ -714,7 +715,8 @@ function resetFilters() {
     document.getElementById('maxPrice').value = '';
     document.getElementById('deadline').value = '';
     document.getElementById('sortBy').value = 'urgent_deadline';
-    applyFilters();
+    // 跳转到不带参数的任务大厅页面
+    window.location.href = window.location.pathname;
 }
 
 // 接取任务
@@ -743,6 +745,32 @@ async function acceptTask(taskId) {
     }
 }
 
+// ===== 添加状态映射函数 =====
+function getStatusDisplay(status) {
+    const statusMap = {
+        'pending': '待接单',
+        'accepted': '已接单', 
+        'in_progress': '进行中',
+        'pending_confirmation': '待确认',
+        'completed': '已完成',
+        'cancelled': '已取消',
+        'cancelled_by_publisher': '已取消（发布者）',
+        'cancelled_by_acceptor': '已取消（跑腿员）',
+        'complaint': '投诉中',
+        'complaint_supported': '投诉成立',
+        'complaint_rejected': '投诉驳回'
+    };
+    return statusMap[status] || status;
+}
+
+// ===== 添加HTML转义函数 =====
+function escapeHtml(text) {
+    if (!text) return '';
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
 // 显示任务详情
 async function showTaskDetails(taskId) {
     try {
@@ -764,11 +792,23 @@ async function showTaskDetails(taskId) {
         const isPublisher = userId === task.publisher_id.toString();
         const canAccept = !isPublisher && userId !== '0' && parseInt(userCreditScore) >= 90;
         
+        // 安全处理任务数据
+        const taskTitle = escapeHtml(task.title);
+        const locationFrom = escapeHtml(task.location_from);
+        const locationTo = escapeHtml(task.location_to);
+        const deadline = escapeHtml(task.deadline || '无限制');
+        const publisherName = escapeHtml(task.publisher_name);
+        const description = escapeHtml(task.description || '无详细描述');
+        const statusDisplay = escapeHtml(getStatusDisplay(task.status));
+        
         content.innerHTML = `
             <div class="task-detail-section">
                 <div class="task-info-grid">
                     <div class="task-info-label">标题：</div>
-                    <div><strong>${task.title}</strong></div>
+                    <div><strong>${taskTitle}</strong></div>
+                    
+                    <div class="task-info-label">状态：</div>
+                    <div><span class="task-status status-${task.status}">${statusDisplay}</span></div>
                     
                     <div class="task-info-label">紧急：</div>
                     <div>${task.is_urgent ? '🔥 紧急订单' : '普通订单'}</div>
@@ -777,28 +817,28 @@ async function showTaskDetails(taskId) {
                     <div><strong class="task-price">¥${task.price.toFixed(2)}</strong></div>
                     
                     <div class="task-info-label">取件地：</div>
-                    <div>${task.location_from}</div>
+                    <div>${locationFrom}</div>
                     
                     <div class="task-info-label">送件地：</div>
-                    <div>${task.location_to}</div>
+                    <div>${locationTo}</div>
                     
                     <div class="task-info-label">截止时间：</div>
-                    <div>${task.deadline || '无限制'}</div>
+                    <div>${deadline}</div>
                     
                     <div class="task-info-label">发布者：</div>
-                    <div>${task.publisher_name}</div>
+                    <div>${publisherName}</div>
                 </div>
             </div>
             
             <div class="task-detail-section">
                 <h4>任务描述</h4>
                 <div class="task-description-box">
-                    ${task.description || '无详细描述'}
+                    ${description}
                 </div>
             </div>
             
             <div class="task-modal-actions">
-                ${!isPublisher && userId !== '0' && canAccept ? `
+                ${!isPublisher && userId !== '0' && canAccept && task.status === 'pending' ? `
                 <button class="btn-accept" onclick="acceptTask(${task.id})">
                     <i class="fas fa-hand-paper"></i> 接取任务
                 </button>

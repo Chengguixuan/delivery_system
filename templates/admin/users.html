@@ -3,318 +3,320 @@
 {% block title %}用户管理{% endblock %}
 
 {% block content %}
-    <div class="admin-header">
-        <h1><i class="fas fa-users"></i> 用户管理</h1>
-        <p>管理所有用户账号</p>
-    </div>
+<div class="admin-header">
+    <h1><i class="fas fa-users"></i> 用户管理</h1>
+    <p>查看和管理所有用户账号</p>
+</div>
 
-    <div class="admin-card">
-        <h3><i class="fas fa-list"></i> 用户列表</h3>
+<div class="admin-card">
+    <h3><i class="fas fa-list"></i> 用户列表</h3>
+    
+    <!-- 简单筛选 -->
+    <div style="display: flex; gap: 10px; margin-bottom: 20px;">
+        <select id="roleFilter" class="form-control" style="flex: 1;">
+            <option value="">所有角色</option>
+            <option value="user">普通用户</option>
+            <option value="admin">管理员</option>
+        </select>
+        <input type="text" id="searchInput" class="form-control" style="flex: 2;" placeholder="搜索用户名...">
+    </div>
+    
+    <!-- 用户列表表格 -->
+    <div style="overflow-x: auto;">
+        <table class="admin-table">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>用户名</th>
+                    <th>角色</th>
+                    <th>余额</th>
+                    <th>信用分</th>
+                    <th>发布任务</th>
+                    <th>接受任务</th>
+                    <th>注册时间</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for user in users %}
+                <tr data-user-id="{{ user.id }}" 
+                    data-role="{{ user.role }}"
+                    data-username="{{ user.username|lower }}">
+                    <td>{{ user.id }}</td>
+                    <td>
+                        <strong>{{ user.username }}</strong>
+                    </td>
+                    <td>
+                        {% if user.role == 'admin' %}
+                            <span class="status-admin">管理员</span>
+                        {% else %}
+                            <span class="status-active">用户</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <span style="font-weight: 600; color: #27ae60;">
+                            ¥{{ "%.2f"|format(user.balance) }}
+                        </span>
+                    </td>
+                    <td>
+                        <span class="{% if user.credit_score >= 90 %}status-active{% elif user.credit_score >= 80 %}status-pending{% else %}status-cancelled{% endif %}">
+                            {{ user.credit_score }}
+                        </span>
+                    </td>
+                    <td>{{ user.published_tasks }}</td>
+                    <td>{{ user.accepted_tasks }}</td>
+                    <td>{{ user.created_at[:10] }}</td>
+                    <td>
+                        <button class="btn btn-sm btn-primary adjust-user-btn"
+                                data-user-id="{{ user.id }}"
+                                data-username="{{ user.username }}"
+                                data-balance="{{ user.balance }}"
+                                data-credit-score="{{ user.credit_score }}">
+                            <i class="fas fa-edit"></i> 调整
+                        </button>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    
+    <!-- 分页 -->
+    {% if total_pages > 1 %}
+    <div class="pagination">
+        {% if page > 1 %}
+            <a href="{{ url_for('admin_users', page=page-1) }}">&laquo; 上一页</a>
+        {% endif %}
         
-        <div style="overflow-x: auto;">
-            <table class="table">
-                <thead>
-                    <tr>
-                        <th>ID</th>
-                        <th>用户名</th>
-                        <th>角色</th>
-                        <th>余额</th>
-                        <th>信用分</th>
-                        <th>发布任务</th>
-                        <th>接受任务</th>
-                        <th>注册时间</th>
-                        <th>操作</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for user in users %}
-                    <tr>
-                        <td>{{ user.id }}</td>
-                        <td>{{ user.username }}</td>
-                        <td>
-                            {% if user.role == 'admin' %}
-                                <span class="user-status status-admin">管理员</span>
-                            {% elif user.role == 'banned' %}
-                                <span class="user-status status-banned">已封禁</span>
-                            {% else %}
-                                <span class="user-status status-active">用户</span>
-                            {% endif %}
-                        </td>
-                        <td>¥{{ "%.2f"|format(user.balance) }}</td>
-                        <td>{{ user.credit_score }}</td>
-                        <td>{{ user.published_tasks }}</td>
-                        <td>{{ user.accepted_tasks }}</td>
-                        <td>{{ user.created_at[:16] }}</td>
-                        <td>
-                            <div class="user-actions">
-                                <a href="{{ url_for('admin_user_detail', user_id=user.id) }}" class="btn btn-sm btn-info">
-                                    <i class="fas fa-eye"></i>
-                                </a>
-                                <button class="btn btn-sm btn-primary adjust-user-btn"
-                                        data-user-id="{{ user.id }}"
-                                        data-username="{{ user.username }}"
-                                        data-balance="{{ user.balance }}"
-                                        data-credit-score="{{ user.credit_score }}">
-                                    <i class="fas fa-edit"></i>
-                                </button>
-                            </div>
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
+        {% for p in range(1, total_pages + 1) %}
+            {% if p == page %}
+                <a href="#" class="active">{{ p }}</a>
+            {% else %}
+                <a href="{{ url_for('admin_users', page=p) }}">{{ p }}</a>
+            {% endif %}
+        {% endfor %}
         
-        {% if total_pages > 1 %}
-        <div class="pagination">
-            {% if page > 1 %}
-                <a href="{{ url_for('admin_users', page=page-1) }}">&laquo; 上一页</a>
-            {% endif %}
-            
-            {% for p in range(1, total_pages + 1) %}
-                {% if p == page %}
-                    <a href="#" class="active">{{ p }}</a>
-                {% else %}
-                    <a href="{{ url_for('admin_users', page=p) }}">{{ p }}</a>
-                {% endif %}
-            {% endfor %}
-            
-            {% if page < total_pages %}
-                <a href="{{ url_for('admin_users', page=page+1) }}">下一页 &raquo;</a>
-            {% endif %}
-        </div>
+        {% if page < total_pages %}
+            <a href="{{ url_for('admin_users', page=page+1) }}">下一页 &raquo;</a>
         {% endif %}
     </div>
-    
-    <!-- 余额调整模态框 -->
-    <div id="balanceModal" class="modal-overlay" style="display: none;">
-        <div class="modal-content">
-            <h3><i class="fas fa-edit"></i> 调整用户信息</h3>
-            <form id="balanceForm">
-                <input type="hidden" id="balanceUserId" name="user_id">
-                
-                <div style="margin-bottom: 20px;">
-                    <label style="display: block; margin-bottom: 5px; font-weight: 600; color: #555;">用户名</label>
-                    <input type="text" id="balanceUsername" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px;" readonly>
+    {% endif %}
+</div>
+
+<!-- 余额和信用分调整模态框 -->
+<div id="adjustModal" class="modal-overlay">
+    <div class="modal-content" style="max-width: 500px;">
+        <h3><i class="fas fa-edit"></i> 调整用户信息</h3>
+        <form id="adjustForm">
+            <input type="hidden" id="adjustUserId" name="user_id">
+            
+            <div style="margin-bottom: 15px;">
+                <label>用户名</label>
+                <input type="text" id="adjustUsername" class="form-control" readonly>
+            </div>
+            
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px;">
+                <div>
+                    <label>当前余额</label>
+                    <input type="text" id="currentBalance" class="form-control" readonly>
                 </div>
-                
-                <!-- 当前余额和信用分显示 -->
-                <div style="display: flex; gap: 15px; margin-bottom: 20px;">
-                    <div style="flex: 1;">
-                        <label style="display: block; margin-bottom: 5px; font-weight: 600; color: #555;">当前余额</label>
-                        <input type="text" id="currentBalance" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px;" readonly>
-                    </div>
-                    <div style="flex: 1;">
-                        <label style="display: block; margin-bottom: 5px; font-weight: 600; color: #555;">当前信用分</label>
-                        <input type="text" id="currentCreditScore" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px;" readonly>
-                    </div>
+                <div>
+                    <label>当前信用分</label>
+                    <input type="text" id="currentCreditScore" class="form-control" readonly>
                 </div>
-                
-                <!-- 余额调整 -->
-                <div style="background: #fff3cd; border: 1px solid #ffeaa7; border-radius: 8px; padding: 15px; margin-bottom: 15px;">
-                    <h6 style="margin-top: 0; color: #856404; display: flex; align-items: center; gap: 8px;">
-                        <i class="fas fa-money-bill-wave"></i> 余额调整
-                    </h6>
-                    <div>
-                        <label style="display: block; margin-bottom: 5px; font-weight: 600; color: #555;">调整金额</label>
-                        <input type="number" id="balanceAmount" name="amount" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px;" 
-                               step="0.01" placeholder="0.00">
-                        <small style="color: #777;">正数增加余额，负数减少余额（可选）</small>
-                    </div>
-                </div>
-                
-                <!-- 信用分调整 -->
-                <div style="background: #d1ecf1; border: 1px solid #bee5eb; border-radius: 8px; padding: 15px; margin-bottom: 15px;">
-                    <h6 style="margin-top: 0; color: #0c5460; display: flex; align-items: center; gap: 8px;">
-                        <i class="fas fa-star"></i> 信用分调整
-                    </h6>
-                    <div>
-                        <label style="display: block; margin-bottom: 5px; font-weight: 600; color: #555;">调整分数</label>
-                        <input type="number" id="creditChange" name="credit_change" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px;" 
-                               value="0" min="-120" max="120" placeholder="0">
-                        <small style="color: #777;">正数加分，负数扣分，范围：-120 到 +120（可选）</small>
-                    </div>
-                </div>
-                
-                <div style="margin-bottom: 20px;">
-                    <label style="display: block; margin-bottom: 5px; font-weight: 600; color: #555;">调整原因</label>
-                    <textarea id="balanceReason" name="reason" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px; min-height: 80px;" 
-                              placeholder="请输入调整原因..." required></textarea>
-                </div>
-                
-                <div style="text-align: right; margin-top: 20px;">
-                    <button type="button" class="btn btn-secondary" id="cancelBalanceBtn">
-                        取消
-                    </button>
-                    <button type="submit" class="btn btn-primary">
-                        <i class="fas fa-check"></i> 确认调整
-                    </button>
-                </div>
-            </form>
-        </div>
+            </div>
+            
+            <div style="background: #f8f9fa; padding: 15px; border-radius: 6px; margin-bottom: 15px;">
+                <h5 style="margin-top: 0; margin-bottom: 10px; font-size: 14px;">
+                    <i class="fas fa-money-bill-wave"></i> 调整余额（可选）
+                </h5>
+                <input type="number" id="adjustAmount" name="amount" class="form-control"
+                       step="0.01" placeholder="0.00">
+                <small style="color: #6c757d;">正数增加余额，负数减少余额</small>
+            </div>
+            
+            <div style="background: #f8f9fa; padding: 15px; border-radius: 6px; margin-bottom: 15px;">
+                <h5 style="margin-top: 0; margin-bottom: 10px; font-size: 14px;">
+                    <i class="fas fa-star"></i> 调整信用分（可选）
+                </h5>
+                <input type="number" id="adjustCredit" name="credit_change" class="form-control"
+                       placeholder="0" min="-120" max="120">
+                <small style="color: #6c757d;">正数加分，负数扣分，范围：-120 到 +120</small>
+            </div>
+            
+            <div style="margin-bottom: 20px;">
+                <label>调整原因 <span style="color: #dc3545;">*</span></label>
+                <textarea id="adjustReason" name="reason" class="form-control" rows="3"
+                          placeholder="请填写调整原因..." required></textarea>
+            </div>
+            
+            <div style="text-align: right; margin-top: 20px;">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('adjustModal')">
+                    取消
+                </button>
+                <button type="submit" class="btn btn-primary">
+                    <i class="fas fa-check"></i> 确认调整
+                </button>
+            </div>
+        </form>
     </div>
-    
+</div>
 {% endblock %}
 
 {% block scripts %}
 <script>
-    // 页面加载完成后绑定事件监听器
-    document.addEventListener('DOMContentLoaded', function() {
-        // 绑定调整按钮事件
-        const adjustBtns = document.querySelectorAll('.adjust-user-btn');
-        adjustBtns.forEach(btn => {
-            btn.addEventListener('click', function() {
-                const userId = this.getAttribute('data-user-id');
-                const username = this.getAttribute('data-username');
-                const balance = parseFloat(this.getAttribute('data-balance'));
-                const creditScore = parseInt(this.getAttribute('data-credit-score'));
-                
-                showBalanceModal(userId, username, balance, creditScore);
-            });
-        });
-        
-        // 绑定表单提交事件
-        document.getElementById('balanceForm').addEventListener('submit', updateBalance);
-        
-        // 绑定取消按钮事件
-        document.getElementById('cancelBalanceBtn').addEventListener('click', function() {
-            closeModal('balanceModal');
-        });
-        
-        // 点击模态框背景关闭
-        document.getElementById('balanceModal').addEventListener('click', function(e) {
-            if (e.target === this) {
-                closeModal('balanceModal');
-            }
+// 页面初始化
+document.addEventListener('DOMContentLoaded', function() {
+    // 绑定调整按钮
+    document.querySelectorAll('.adjust-user-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const userId = this.getAttribute('data-user-id');
+            const username = this.getAttribute('data-username');
+            const balance = parseFloat(this.getAttribute('data-balance'));
+            const creditScore = parseInt(this.getAttribute('data-credit-score'));
+            
+            showAdjustModal(userId, username, balance, creditScore);
         });
     });
     
-    // 模态框控制函数
-    function openModal(modalId) {
-        document.getElementById(modalId).style.display = 'flex';
-        document.body.style.overflow = 'hidden';
+    // 绑定筛选功能
+    setupFilters();
+    
+    // 绑定表单提交
+    document.getElementById('adjustForm').addEventListener('submit', submitAdjustment);
+});
+
+// 显示调整模态框
+function showAdjustModal(userId, username, balance, creditScore) {
+    // 填充数据
+    document.getElementById('adjustUserId').value = userId;
+    document.getElementById('adjustUsername').value = username;
+    document.getElementById('currentBalance').value = '¥' + balance.toFixed(2);
+    document.getElementById('currentCreditScore').value = creditScore + ' 分';
+    
+    // 清空输入框
+    document.getElementById('adjustAmount').value = '';
+    document.getElementById('adjustCredit').value = '0';
+    document.getElementById('adjustReason').value = '';
+    
+    // 打开模态框
+    openModal('adjustModal');
+}
+
+// 提交调整
+async function submitAdjustment(event) {
+    event.preventDefault();
+    
+    const form = document.getElementById('adjustForm');
+    const formData = new FormData(form);
+    const data = Object.fromEntries(formData.entries());
+    
+    // 验证至少调整一项
+    const amount = parseFloat(data.amount) || 0;
+    const creditChange = parseInt(data.credit_change) || 0;
+    
+    if (amount === 0 && creditChange === 0) {
+        alert('请至少调整余额或信用分中的一项');
+        return;
     }
     
-    function closeModal(modalId) {
-        document.getElementById(modalId).style.display = 'none';
-        document.body.style.overflow = 'auto';
-        // 重置表单
-        if (modalId === 'balanceModal') {
-            document.getElementById('balanceForm').reset();
-        }
-    }
+    // 准备数据
+    const payload = {
+        user_id: data.user_id,
+        amount: amount,
+        credit_change: creditChange,
+        reason: data.reason
+    };
     
-    // 通用请求函数
-    async function makeRequest(url, method, data) {
-        try {
-            const response = await fetch(url, {
-                method: method,
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify(data)
-            });
-            return await response.json();
-        } catch (error) {
-            console.error('请求失败:', error);
-            return { success: false, message: '网络请求失败' };
-        }
-    }
+    // 显示加载状态
+    const submitBtn = event.target.querySelector('button[type="submit"]');
+    const originalText = submitBtn.innerHTML;
+    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 处理中...';
+    submitBtn.disabled = true;
     
-    // 显示余额调整模态框
-    function showBalanceModal(userId, username, balance, creditScore) {
-        document.getElementById('balanceUserId').value = userId;
-        document.getElementById('balanceUsername').value = username;
-        document.getElementById('currentBalance').value = '¥' + balance.toFixed(2);
-        document.getElementById('currentCreditScore').value = creditScore + ' 分';
+    try {
+        const response = await fetch('/api/admin/update_balance', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(payload)
+        });
         
-        // 重置表单输入
-        document.getElementById('balanceAmount').value = '';
-        document.getElementById('creditChange').value = '0';
-        document.getElementById('balanceReason').value = '';
+        const result = await response.json();
         
-        openModal('balanceModal');
-    }
-    
-    // 提交余额调整
-    async function updateBalance(event) {
-        event.preventDefault();
-        
-        const form = document.getElementById('balanceForm');
-        const formData = new FormData(form);
-        const data = Object.fromEntries(formData.entries());
-        
-        // 验证至少调整一项
-        const amount = data.amount ? parseFloat(data.amount) : 0;
-        const creditChange = data.credit_change ? parseInt(data.credit_change) : 0;
-        
-        if (amount === 0 && creditChange === 0) {
-            showMessage('请至少调整余额或信用分中的一项', 'warning');
-            return;
-        }
-        
-        // 处理数据转换
-        data.amount = amount;
-        data.credit_change = creditChange;
-        
-        // 显示加载状态
-        const submitBtn = event.target.querySelector('button[type="submit"]');
-        const originalText = submitBtn.innerHTML;
-        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 处理中...';
-        submitBtn.disabled = true;
-        
-        try {
-            const result = await makeRequest('/api/admin/update_balance', 'POST', data);
-            
-            if (result.success) {
-                showAdminMessage(result.message, 'success');
-                closeModal('balanceModal');
-                setTimeout(() => location.reload(), 1000);
-            } else {
-                showAdminMessage(result.message, 'danger');
-                submitBtn.innerHTML = originalText;
-                submitBtn.disabled = false;
-            }
-        } catch (error) {
-            showAdminMessage('请求失败，请重试', 'danger');
+        if (result.success) {
+            showAdminMessage(result.message, 'success');
+            closeModal('adjustModal');
+            // 1秒后刷新页面
+            setTimeout(() => location.reload(), 1000);
+        } else {
+            showAdminMessage(result.message, 'danger');
             submitBtn.innerHTML = originalText;
             submitBtn.disabled = false;
         }
+    } catch (error) {
+        showAdminMessage('网络请求失败，请重试', 'danger');
+        submitBtn.innerHTML = originalText;
+        submitBtn.disabled = false;
     }
+}
+
+// 设置筛选功能
+function setupFilters() {
+    const roleFilter = document.getElementById('roleFilter');
+    const searchInput = document.getElementById('searchInput');
     
-    // 显示消息（使用admin layout中的函数）
-    function showMessage(message, type) {
-        // 如果admin layout中有showAdminMessage就使用它
-        if (typeof showAdminMessage === 'function') {
-            showAdminMessage(message, type);
-        } else {
-            // 否则使用本地实现
-            const alertDiv = document.createElement('div');
-            alertDiv.className = `alert alert-${type}`;
-            alertDiv.innerHTML = `
-                <button type="button" class="close" onclick="this.parentElement.remove()">&times;</button>
-                ${message}
-            `;
-            const adminContent = document.querySelector('.admin-content');
-            if (adminContent && adminContent.firstChild) {
-                adminContent.insertBefore(alertDiv, adminContent.firstChild);
-            } else if (adminContent) {
-                adminContent.appendChild(alertDiv);
+    function filterUsers() {
+        const role = roleFilter.value;
+        const search = searchInput.value.toLowerCase().trim();
+        
+        document.querySelectorAll('.admin-table tbody tr').forEach(row => {
+            const userRole = row.getAttribute('data-role');
+            const username = row.getAttribute('data-username');
+            
+            let show = true;
+            
+            // 角色筛选
+            if (role && userRole !== role) {
+                show = false;
             }
             
-            setTimeout(() => {
-                if (alertDiv.parentElement) {
-                    alertDiv.remove();
-                }
-            }, 5000);
-        }
+            // 搜索筛选
+            if (search && !username.includes(search)) {
+                show = false;
+            }
+            
+            row.style.display = show ? '' : 'none';
+        });
     }
     
-    // ESC键关闭模态框
-    document.addEventListener('keydown', function(e) {
-        if (e.key === 'Escape') {
-            closeModal('balanceModal');
-        }
-    });
+    roleFilter.addEventListener('change', filterUsers);
+    searchInput.addEventListener('input', filterUsers);
+}
+
+// 模态框控制函数
+function openModal(modalId) {
+    const modal = document.getElementById(modalId);
+    if (modal) {
+        modal.style.display = 'flex';
+        document.body.style.overflow = 'hidden';
+    }
+}
+
+function closeModal(modalId) {
+    const modal = document.getElementById(modalId);
+    if (modal) {
+        modal.style.display = 'none';
+        document.body.style.overflow = 'auto';
+    }
+}
+
+// ESC键关闭模态框
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+        closeModal('adjustModal');
+    }
+});
 </script>
 {% endblock %}

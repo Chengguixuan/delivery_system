@@ -896,13 +896,8 @@
 
 {% block scripts %}
 <script>
-    // 全局变量存储任务价格
-    let currentTaskPrice = 0;
-    let currentTaskId = 0;
-    let currentTaskTitle = '';
-    
-    // DOM加载完成后的事件绑定
-    document.addEventListener('DOMContentLoaded', function() {
+    // 页面初始化函数
+    function initComplaintsPage() {
         // 绑定图片点击事件
         document.querySelectorAll('.view-image').forEach(image => {
             image.addEventListener('click', function() {
@@ -940,7 +935,10 @@
                 closeModal('imageModal');
             }
         });
-    });
+    }
+    
+    // 页面加载完成后初始化
+    document.addEventListener('DOMContentLoaded', initComplaintsPage);
     
     // 显示图片模态框
     function showImageModal(imageUrl, title) {
@@ -951,10 +949,6 @@
     
     // 显示完整的处理投诉模态框
     function showFullResolveModal(taskId, taskTitle, price) {
-        currentTaskId = taskId;
-        currentTaskPrice = price;
-        currentTaskTitle = taskTitle;
-        
         document.getElementById('fullTaskId').value = taskId;
         document.getElementById('fullTaskTitle').value = taskTitle;
         document.getElementById('processAmountText').textContent = `¥${price.toFixed(2)}`;
@@ -963,7 +957,8 @@
         
         // 重置表单
         document.getElementById('fullResolveForm').reset();
-        document.querySelector('input[name="result"][value="support"]').checked = true;
+        const supportRadio = document.querySelector('input[name="result"][value="support"]');
+        if (supportRadio) supportRadio.checked = true;
         
         openModal('fullResolveModal');
     }
@@ -971,70 +966,29 @@
     // 提交投诉处理
     async function submitFullComplaintResolution() {
         const form = document.getElementById('fullResolveForm');
+        if (!form) return;
+        
         const remark = form.querySelector('textarea[name="remark"]').value;
-        const result = form.querySelector('input[name="result"]:checked').value;
+        const resultRadio = form.querySelector('input[name="result"]:checked');
+        
+        if (!resultRadio) {
+            alert('请选择裁决结果');
+            return;
+        }
+        
+        const result = resultRadio.value;
         const taskId = document.getElementById('fullTaskId').value;
         
         if (!remark.trim()) {
-            showAdminMessage('请填写仲裁说明', 'warning');
+            alert('请填写仲裁说明');
             return;
         }
         
-        // 构建确认信息
-        let confirmMessage = '';
-        let confirmTitle = '';
+        // 确认操作
+        const confirmed = confirm(`确定要${result === 'support' ? '支持投诉' : '驳回投诉'}吗？此操作不可撤销。`);
+        if (!confirmed) return;
         
-        if (result === 'support') {
-            confirmTitle = '支持投诉';
-            confirmMessage = `
-                <div>
-                    <h5 style="margin-bottom: 15px;"><i class="fas fa-user-shield" style="color: #27ae60;"></i> 支持投诉确认</h5>
-                    <div style="background: #f8fafc; padding: 15px; border-radius: 6px; margin-bottom: 15px;">
-                        <p><strong>任务：</strong>${currentTaskTitle}</p>
-                        <p><strong>裁决结果：</strong></p>
-                        <ul style="margin: 10px 0 10px 20px;">
-                            <li>退款 <strong style="color: #27ae60;">¥${currentTaskPrice.toFixed(2)}</strong> 给发布者</li>
-                            <li>跑腿员信用分 <strong style="color: #e74c3c;">-5 分</strong></li>
-                            <li>订单状态变更为 <strong>投诉成立</strong></li>
-                        </ul>
-                        <p><strong>仲裁说明：</strong>${remark}</p>
-                    </div>
-                    <div style="background: linear-gradient(135deg, #fef9e7, #fcf3cf); padding: 12px; border-radius: 6px; display: flex; align-items: center; gap: 8px; color: #7d6608;">
-                        <i class="fas fa-exclamation-triangle"></i>
-                        此操作不可撤销，确定要继续吗？
-                    </div>
-                </div>
-            `;
-        } else {
-            confirmTitle = '驳回投诉';
-            confirmMessage = `
-                <div>
-                    <h5 style="margin-bottom: 15px;"><i class="fas fa-user-check" style="color: #e74c3c;"></i> 驳回投诉确认</h5>
-                    <div style="background: #f8fafc; padding: 15px; border-radius: 6px; margin-bottom: 15px;">
-                        <p><strong>任务：</strong>${currentTaskTitle}</p>
-                        <p><strong>裁决结果：</strong></p>
-                        <ul style="margin: 10px 0 10px 20px;">
-                            <li>支付 <strong style="color: #27ae60;">¥${currentTaskPrice.toFixed(2)}</strong> 给跑腿员</li>
-                            <li>发布者信用分 <strong style="color: #e74c3c;">-1 分</strong></li>
-                            <li>订单状态变更为 <strong>已完成</strong></li>
-                        </ul>
-                        <p><strong>仲裁说明：</strong>${remark}</p>
-                    </div>
-                    <div style="background: linear-gradient(135deg, #fef9e7, #fcf3cf); padding: 12px; border-radius: 6px; display: flex; align-items: center; gap: 8px; color: #7d6608;">
-                        <i class="fas fa-exclamation-triangle"></i>
-                        此操作不可撤销，确定要继续吗？
-                    </div>
-                </div>
-            `;
-        }
-        
-        // 使用确认对话框
-        const confirmed = await adminConfirm(confirmMessage, confirmTitle);
-        if (!confirmed) {
-            return;
-        }
-        
-        // 提交请求
+        // 提交数据到服务器
         const submitBtn = document.getElementById('submitResolveBtn');
         const originalText = submitBtn.innerHTML;
         
@@ -1042,32 +996,29 @@
             submitBtn.disabled = true;
             submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 处理中...';
             
+            const formData = new URLSearchParams({
+                'task_id': taskId,
+                'result': result,
+                'remark': remark
+            });
+            
             const response = await fetch('/api/admin/resolve_complaint', {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/x-www-form-urlencoded',
-                },
-                body: new URLSearchParams({
-                    'task_id': taskId,
-                    'result': result,
-                    'remark': remark
-                })
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: formData
             });
             
             const resultData = await response.json();
             
             if (resultData.success) {
-                showAdminMessage(resultData.message, 'success');
+                showAdminMessage('处理成功: ' + resultData.message, 'success');
                 closeModal('fullResolveModal');
-                
-                // 从页面移除已处理的投诉
                 removeComplaintCard(taskId);
             } else {
-                showAdminMessage('处理失败：' + resultData.message, 'error');
+                showAdminMessage('处理失败: ' + resultData.message, 'error');
             }
         } catch (error) {
-            console.error('处理投诉失败:', error);
-            showAdminMessage('请求失败，请重试', 'error');
+            showAdminMessage('请求失败，请检查网络连接', 'error');
         } finally {
             submitBtn.disabled = false;
             submitBtn.innerHTML = originalText;
@@ -1078,15 +1029,18 @@
     function removeComplaintCard(taskId) {
         const complaintCard = document.querySelector(`.complaint-card[data-task-id="${taskId}"]`);
         if (complaintCard) {
-            complaintCard.classList.add('fade-out');
+            complaintCard.style.opacity = '0';
+            complaintCard.style.transform = 'translateY(-20px)';
+            complaintCard.style.transition = 'all 0.3s ease';
             
             setTimeout(() => {
                 complaintCard.remove();
                 
-                // 如果没有投诉了，显示空状态
+                // 检查是否还有投诉
                 const complaintsList = document.getElementById('complaintsList');
-                if (complaintsList && !complaintsList.querySelector('.complaint-card')) {
+                if (complaintsList && complaintsList.children.length === 0) {
                     const emptyState = document.createElement('div');
+                    emptyState.className = 'empty-state';
                     emptyState.innerHTML = `
                         <div style="text-align: center; padding: 60px 20px;">
                             <i class="fas fa-check-circle" style="font-size: 3rem; color: #2ecc71; margin-bottom: 15px;"></i>
@@ -1100,6 +1054,23 @@
                     complaintsList.appendChild(emptyState);
                 }
             }, 300);
+        }
+    }
+    
+    // 辅助函数
+    function openModal(modalId) {
+        const modal = document.getElementById(modalId);
+        if (modal) {
+            modal.style.display = 'flex';
+            document.body.style.overflow = 'hidden';
+        }
+    }
+    
+    function closeModal(modalId) {
+        const modal = document.getElementById(modalId);
+        if (modal) {
+            modal.style.display = 'none';
+            document.body.style.overflow = 'auto';
         }
     }
 </script>

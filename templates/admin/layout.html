@@ -612,7 +612,7 @@
                 <li><a href="{{ url_for('admin_dashboard') }}" {% if request.endpoint == 'admin_dashboard' %}class="active"{% endif %}>
                     <i class="fas fa-tachometer-alt"></i> 仪表板
                 </a></li>
-                <li><a href="{{ url_for('admin_users') }}" {% if request.endpoint in ['admin_users', 'admin_user_detail'] %}class="active"{% endif %}>
+                <li><a href="{{ url_for('admin_users') }}" {% if request.endpoint in ['admin_users'] %}class="active"{% endif %}>
                     <i class="fas fa-users"></i> 用户管理
                 </a></li>
                 <li><a href="{{ url_for('admin_tasks') }}" {% if request.endpoint == 'admin_tasks' %}class="active"{% endif %}>

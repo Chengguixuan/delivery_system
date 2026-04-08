@@ -5,24 +5,69 @@
 {% block styles %}
 <style>
 /* ===== 任务管理页面特有样式 ===== */
-.user-link {
-    color: #3498db;
-    text-decoration: none;
+.task-details-row > td {
+    height: auto !important;
+    min-height: 100px !important;
+    padding: 20px !important;
 }
 
-.user-link:hover {
-    text-decoration: underline;
+/* 确保详情内容不被截断 */
+.task-details {
+    display: block !important;
+    height: auto !important;
+    min-height: 100px !important;
+    overflow: visible !important;
+}
+.task-details {
+    display: none;
+    background: #f8f9fa;
+    border-radius: 6px;
+    padding: 15px;
+    margin-top: 10px;
+    border-left: 4px solid #3498db;
 }
 
-.form-check {
+.task-details-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 15px;
+    margin-bottom: 10px;
+}
+
+.detail-item {
+    background: white;
+    padding: 10px;
+    border-radius: 4px;
+    border: 1px solid #e9ecef;
+}
+
+.detail-label {
+    font-size: 12px;
+    color: #6c757d;
     margin-bottom: 5px;
 }
 
-.form-check-label {
+.detail-value {
+    font-weight: 500;
+    color: #2c3e50;
+}
+
+/* 展开/收起按钮 */
+.toggle-details-btn {
+    background: none;
+    border: none;
+    color: #3498db;
+    cursor: pointer;
+    font-size: 12px;
+    padding: 2px 6px;
     margin-left: 5px;
 }
 
-/* 表格优化 */
+.toggle-details-btn:hover {
+    text-decoration: underline;
+}
+
+/* 表格基础样式 */
 .table {
     width: 100%;
     border-collapse: collapse;
@@ -58,20 +103,7 @@
     font-size: 0.9rem;
 }
 
-/* 响应式表格 */
-@media (max-width: 768px) {
-    .filter-container {
-        flex-direction: column;
-    }
-    
-    .table {
-        display: block;
-        overflow-x: auto;
-        white-space: nowrap;
-    }
-}
-
-/* 状态标签增强 */
+/* 状态标签 */
 .task-status {
     display: inline-block;
     padding: 4px 10px;
@@ -100,7 +132,7 @@
     border: 1px solid #b8daff;
 }
 
-.status-waiting_confirm {
+.status-pending_confirmation {
     background: linear-gradient(135deg, #fff3cd, #ffeaa7);
     color: #856404;
     border: 1px solid #ffeaa7;
@@ -123,6 +155,40 @@
     color: #6c757d;
     border: 1px solid #ddd;
 }
+
+/* 操作按钮 */
+.user-actions {
+    display: flex;
+    gap: 5px;
+    align-items: center;
+}
+
+.user-actions .btn {
+    padding: 4px 8px;
+    font-size: 12px;
+}
+
+.user-text {
+    color: #3498db;
+    font-weight: 500;
+}
+
+/* 响应式 */
+@media (max-width: 768px) {
+    .filter-container {
+        flex-direction: column;
+    }
+    
+    .table {
+        display: block;
+        overflow-x: auto;
+        white-space: nowrap;
+    }
+    
+    .task-details-grid {
+        grid-template-columns: 1fr;
+    }
+}
 </style>
 {% endblock %}
 
@@ -140,7 +206,7 @@
                 <option value="pending">待接单</option>
                 <option value="accepted">已接单</option>
                 <option value="in_progress">进行中</option>
-                <option value="waiting_confirm">待确认</option>
+                <option value="pending_confirmation">待确认</option>
                 <option value="completed">已完成</option>
                 <option value="complaint">投诉中</option>
                 <option value="cancelled">已取消</option>
@@ -188,6 +254,9 @@
                         <td>{{ task.id }}</td>
                         <td>
                             <strong>{{ task.title }}</strong>
+                            <button class="toggle-details-btn" data-task-id="{{ task.id }}">
+                                <i class="fas fa-chevron-down"></i> 详情
+                            </button>
                             {% if task.description %}
                             <br>
                             <small style="color: #7f8c8d;">{{ task.description[:50] }}{% if task.description|length > 50 %}...{% endif %}</small>
@@ -195,37 +264,37 @@
                         </td>
                         <td>
                             {% if task.publisher_name %}
-                                <a href="{{ url_for('admin_user_detail', user_id=task.publisher_id) }}" class="user-link">
-                                    {{ task.publisher_name }}
-                                </a>
+                                <span class="user-text">{{ task.publisher_name }}</span>
+                                <br>
+                                <small style="color: #7f8c8d;">ID: {{ task.publisher_id }}</small>
                             {% else %}
                                 N/A
                             {% endif %}
                         </td>
                         <td>
                             {% if task.acceptor_name %}
-                                <a href="{{ url_for('admin_user_detail', user_id=task.acceptor_id) }}" class="user-link">
-                                    {{ task.acceptor_name }}
-                                </a>
+                                <span class="user-text">{{ task.acceptor_name }}</span>
+                                <br>
+                                <small style="color: #7f8c8d;">ID: {{ task.acceptor_id }}</small>
                             {% else %}
-                                未接单
+                                <span style="color: #95a5a6;">未接单</span>
                             {% endif %}
                         </td>
                         <td>¥{{ "%.2f"|format(task.price) }}</td>
                         <td>
-                            {% if task.status == 'pending' %}
+                            {% if task.status == '待接单' or task.status == 'pending' %}
                                 <span class="task-status status-pending">待接单</span>
-                            {% elif task.status == 'accepted' %}
+                            {% elif task.status == '已接单' or task.status == 'accepted' %}
                                 <span class="task-status status-accepted">已接单</span>
-                            {% elif task.status == 'in_progress' %}
+                            {% elif task.status == '进行中' or task.status == 'in_progress' %}
                                 <span class="task-status status-in_progress">进行中</span>
-                            {% elif task.status == 'waiting_confirm' %}
-                                <span class="task-status status-waiting_confirm">待确认</span>
-                            {% elif task.status == 'completed' %}
+                            {% elif task.status == '待确认' or task.status == 'pending_confirmation' %}
+                                <span class="task-status status-pending_confirmation">待确认</span>
+                            {% elif task.status == '已完成' or task.status == 'completed' %}
                                 <span class="task-status status-completed">已完成</span>
-                            {% elif task.status == 'complaint' %}
+                            {% elif task.status == '投诉中' or task.status == 'complaint' %}
                                 <span class="task-status status-complaint">投诉中</span>
-                            {% elif task.status == 'cancelled' %}
+                            {% elif task.status == '已取消' or task.status == 'cancelled' %}
                                 <span class="task-status status-cancelled">已取消</span>
                             {% else %}
                                 <span class="task-status">{{ task.status }}</span>
@@ -234,16 +303,80 @@
                         <td>{{ task.created_at[:16] if task.created_at else '' }}</td>
                         <td>
                             <div class="user-actions">
-                                <button class="btn btn-sm btn-info view-task-btn" data-task-id="{{ task.id }}">
-                                    <i class="fas fa-eye"></i>
-                                </button>
-                                {% if task.status in ['pending', 'accepted', 'in_progress'] %}
-                                    <button class="btn btn-sm btn-warning cancel-task-btn" 
-                                            data-task-id="{{ task.id }}"
-                                            data-task-title="{{ task.title }}">
-                                        <i class="fas fa-ban"></i>
-                                    </button>
+                                {% if task.status == 'complaint' %}
+                                    <a href="{{ url_for('admin_complaints') }}?task_id={{ task.id }}" 
+                                       class="btn btn-sm btn-danger" title="处理投诉">
+                                        <i class="fas fa-gavel"></i>
+                                    </a>
                                 {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    <!-- 详情行 -->
+                    <tr class="task-details-row" data-task-id="{{ task.id }}" style="display: none;">
+                        <td colspan="8">
+                            <div class="task-details" id="details-{{ task.id }}">
+                                <h5 style="margin-top: 0; margin-bottom: 15px; color: #2c3e50;">
+                                    <i class="fas fa-info-circle"></i> 任务详情 #{{ task.id }}
+                                </h5>
+                                
+                                <div class="task-details-grid">
+                                    <div class="detail-item">
+                                        <div class="detail-label">起始地点</div>
+                                        <div class="detail-value">{{ task.location_from }}</div>
+                                    </div>
+                                    <div class="detail-item">
+                                        <div class="detail-label">目标地点</div>
+                                        <div class="detail-value">{{ task.location_to }}</div>
+                                    </div>
+                                    <div class="detail-item">
+                                        <div class="detail-label">截止时间</div>
+                                        <div class="detail-value">{{ task.deadline }}</div>
+                                    </div>
+                                    <div class="detail-item">
+                                        <div class="detail-label">紧急任务</div>
+                                        <div class="detail-value">{{ '是' if task.is_urgent == 1 else '否' }}</div>
+                                    </div>
+                                </div>
+                                
+                                {% if task.final_price and task.final_price != task.price %}
+                                <div style="background: linear-gradient(135deg, #f8fff8, #e8f8e8); padding: 10px; border-radius: 4px; margin-bottom: 10px;">
+                                    <div style="display: flex; align-items: center; gap: 8px;">
+                                        <i class="fas fa-money-bill-wave" style="color: #27ae60;"></i>
+                                        <div>
+                                            <strong>价格调整：</strong>
+                                            原始价格: <span style="color: #ff6b6b;">¥{{ "%.2f"|format(task.price) }}</span> → 
+                                            最终价格: <span style="color: #27ae60; font-weight: 600;">¥{{ "%.2f"|format(task.final_price) }}</span>
+                                            {% if task.original_price %}
+                                            <br><small style="color: #7f8c8d;">基础价格: ¥{{ "%.2f"|format(task.original_price) }}</small>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                </div>
+                                {% endif %}
+
+                                {% if task.proof_text and task.proof_text.strip() %}
+                                <div style="background: #e8f4f8; padding: 10px; border-radius: 4px; margin-top: 10px;">
+                                    <div class="detail-label">完成证明</div>
+                                    <div style="color: #2c3e50; font-size: 14px; line-height: 1.4;">
+                                        {{ task.proof_text }}
+                                    </div>
+                                </div>
+                                {% endif %}
+                                
+                                <div style="margin-top: 15px; font-size: 13px; color: #6c757d;">
+                                    <i class="fas fa-info-circle"></i>
+                                    任务创建: {{ task.created_at[:19] if task.created_at else '' }}
+                                    {% if task.started_at %}
+                                        | 开始时间: {{ task.started_at[:19] if task.started_at else '' }}
+                                    {% endif %}
+                                    {% if task.completed_at %}
+                                        | 完成时间: {{ task.completed_at[:19] if task.completed_at else '' }}
+                                    {% endif %}
+                                    {% if task.confirm_at %}
+                                        | 确认时间: {{ task.confirm_at[:19] if task.confirm_at else '' }}
+                                    {% endif %}
+                                </div>
                             </div>
                         </td>
                     </tr>
@@ -272,75 +405,10 @@
         </div>
         {% endif %}
     </div>
-    
-    <!-- 任务详情模态框 -->
-    <div id="taskDetailModal" class="modal-overlay">
-        <div class="modal-content" style="max-width: 800px;">
-            <h3><i class="fas fa-info-circle"></i> 任务详情</h3>
-            <div id="taskDetailContent" style="max-height: 60vh; overflow-y: auto; padding: 10px;">
-                <!-- 内容通过JavaScript动态加载 -->
-            </div>
-            <div style="text-align: right; margin-top: 20px;">
-                <button type="button" class="btn btn-secondary" id="closeTaskDetailBtn">
-                    关闭
-                </button>
-            </div>
-        </div>
-    </div>
-    
-    <!-- 强制取消任务模态框 -->
-    <div id="forceCancelModal" class="modal-overlay">
-        <div class="modal-content">
-            <h3><i class="fas fa-ban"></i> 强制取消任务</h3>
-            <form id="forceCancelForm">
-                <input type="hidden" id="cancelTaskId" name="task_id">
-                
-                <div style="margin-bottom: 15px;">
-                    <label style="display: block; margin-bottom: 5px; font-weight: 600;">任务标题</label>
-                    <input type="text" id="cancelTaskTitle" class="form-control" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;" readonly>
-                </div>
-                
-                <div style="margin-bottom: 15px;">
-                    <label style="display: block; margin-bottom: 5px; font-weight: 600;">取消原因</label>
-                    <textarea id="cancelReason" name="reason" class="form-control" rows="3" 
-                              style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px; font-family: inherit;"
-                              placeholder="请输入强制取消的原因..." required></textarea>
-                    <small style="color: #7f8c8d; font-size: 12px;">注意：取消任务会影响相关用户的信用分</small>
-                </div>
-                
-                <div style="margin-bottom: 15px;">
-                    <label style="display: block; margin-bottom: 5px; font-weight: 600;">处理方式</label>
-                    <div style="display: flex; flex-direction: column; gap: 5px;">
-                        <label style="display: flex; align-items: center; gap: 5px;">
-                            <input type="radio" id="refund_publisher" name="refund_type" value="refund_publisher" checked style="margin: 0;">
-                            <span>退款给发布者</span>
-                        </label>
-                        <label style="display: flex; align-items: center; gap: 5px;">
-                            <input type="radio" id="refund_none" name="refund_type" value="refund_none" style="margin: 0;">
-                            <span>不退款项</span>
-                        </label>
-                    </div>
-                </div>
-                
-                <div style="text-align: right; margin-top: 20px;">
-                    <button type="button" class="btn btn-secondary" id="cancelForceCancelBtn">
-                        取消
-                    </button>
-                    <button type="button" class="btn btn-danger" id="submitForceCancelBtn">
-                        <i class="fas fa-ban"></i> 确认取消
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
 {% endblock %}
 
 {% block scripts %}
 <script>
-    // 当前正在处理的任务ID
-    let currentCancelTaskId = null;
-    let currentCancelTaskTitle = null;
-
     // DOM加载完成后的事件绑定
     document.addEventListener('DOMContentLoaded', function() {
         // 绑定筛选事件
@@ -348,34 +416,31 @@
         document.getElementById('searchInput').addEventListener('keyup', filterTasks);
         document.getElementById('sortBy').addEventListener('change', filterTasks);
         
-        // 绑定查看任务详情按钮
-        document.querySelectorAll('.view-task-btn').forEach(btn => {
+        // 绑定详情展开/收起按钮
+        document.querySelectorAll('.toggle-details-btn').forEach(btn => {
             btn.addEventListener('click', function() {
                 const taskId = this.getAttribute('data-task-id');
-                showTaskDetails(taskId);
+                const detailsRow = document.querySelector(`.task-details-row[data-task-id="${taskId}"]`);
+                const icon = this.querySelector('i');
+                
+                if (detailsRow.style.display === 'none') {
+                    // 展开详情
+                    detailsRow.style.display = '';
+                    icon.className = 'fas fa-chevron-up';
+                    this.innerHTML = '<i class="fas fa-chevron-up"></i> 收起';
+                    
+                    // 平滑滚动到详情区域
+                    setTimeout(() => {
+                        detailsRow.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                    }, 100);
+                } else {
+                    // 收起详情
+                    detailsRow.style.display = 'none';
+                    icon.className = 'fas fa-chevron-down';
+                    this.innerHTML = '<i class="fas fa-chevron-down"></i> 详情';
+                }
             });
         });
-        
-        // 绑定强制取消按钮
-        document.querySelectorAll('.cancel-task-btn').forEach(btn => {
-            btn.addEventListener('click', function() {
-                const taskId = this.getAttribute('data-task-id');
-                const taskTitle = this.getAttribute('data-task-title');
-                forceCancelTask(taskId, taskTitle);
-            });
-        });
-        
-        // 绑定模态框关闭按钮
-        document.getElementById('closeTaskDetailBtn').addEventListener('click', function() {
-            closeModal('taskDetailModal');
-        });
-        
-        document.getElementById('cancelForceCancelBtn').addEventListener('click', function() {
-            closeModal('forceCancelModal');
-        });
-        
-        // 绑定强制取消提交按钮
-        document.getElementById('submitForceCancelBtn').addEventListener('click', submitForceCancel);
         
         // 从URL参数中读取筛选条件
         const urlParams = new URLSearchParams(window.location.search);
@@ -392,6 +457,23 @@
         if (urlParams.has('sort')) {
             document.getElementById('sortBy').value = urlParams.get('sort');
             filterTasks();
+        }
+        
+        // 如果有特定的task_id参数，展开该任务详情
+        if (urlParams.has('task_id')) {
+            const taskId = urlParams.get('task_id');
+            const btn = document.querySelector(`.toggle-details-btn[data-task-id="${taskId}"]`);
+            if (btn) {
+                setTimeout(() => {
+                    btn.click(); // 触发点击展开
+                    
+                    // 滚动到该任务
+                    const row = btn.closest('.task-row');
+                    if (row) {
+                        row.scrollIntoView({ behavior: 'smooth' });
+                    }
+                }, 500);
+            }
         }
     });
     
@@ -429,6 +511,18 @@
             
             row.style.display = show ? '' : 'none';
             if (show) visibleRows.push(row);
+            
+            // 同时收起对应的详情行
+            const taskId = row.getAttribute('data-task-id');
+            const detailsRow = document.querySelector(`.task-details-row[data-task-id="${taskId}"]`);
+            if (detailsRow) {
+                detailsRow.style.display = 'none';
+                // 重置按钮状态
+                const btn = row.querySelector('.toggle-details-btn i');
+                if (btn) btn.className = 'fas fa-chevron-down';
+                const btnText = row.querySelector('.toggle-details-btn');
+                if (btnText) btnText.innerHTML = '<i class="fas fa-chevron-down"></i> 详情';
+            }
         });
         
         // 排序
@@ -448,128 +542,33 @@
             
             // 重新排序DOM
             const tbody = document.querySelector('#tasksTable tbody');
-            visibleRows.forEach(row => tbody.appendChild(row));
-        }
-    }
-    
-    // 显示任务详情
-    async function showTaskDetails(taskId) {
-        try {
-            const response = await fetch(`/api/task/${taskId}/details`);
-            const result = await response.json();
-            
-            if (result.success) {
-                document.getElementById('taskDetailContent').innerHTML = result.html;
-                openModal('taskDetailModal');
-            } else {
-                showAdminMessage(result.message || '获取任务详情失败', 'error');
-            }
-        } catch (error) {
-            console.error('获取任务详情失败:', error);
-            showAdminMessage('获取任务详情失败，请稍后重试', 'error');
-        }
-    }
-    
-    // 强制取消任务
-    function forceCancelTask(taskId, taskTitle) {
-        currentCancelTaskId = taskId;
-        currentCancelTaskTitle = taskTitle;
-        
-        document.getElementById('cancelTaskId').value = taskId;
-        document.getElementById('cancelTaskTitle').value = taskTitle;
-        document.getElementById('cancelReason').value = '';
-        document.getElementById('refund_publisher').checked = true;
-        
-        openModal('forceCancelModal');
-    }
-    
-    // 提交强制取消
-    async function submitForceCancel() {
-        const reason = document.getElementById('cancelReason').value.trim();
-        const refundType = document.querySelector('input[name="refund_type"]:checked').value;
-        
-        if (!reason) {
-            showAdminMessage('请填写取消原因', 'warning');
-            return;
-        }
-        
-        // 确认对话框
-        const confirmMessage = `
-            <div>
-                <h5 style="margin-bottom: 15px;"><i class="fas fa-exclamation-triangle" style="color: #e74c3c;"></i> 强制取消确认</h5>
-                <div style="background: #f8fafc; padding: 15px; border-radius: 6px; margin-bottom: 15px;">
-                    <p><strong>任务：</strong>${currentCancelTaskTitle}</p>
-                    <p><strong>取消原因：</strong>${reason}</p>
-                    <p><strong>处理方式：</strong>${refundType === 'refund_publisher' ? '退款给发布者' : '不退款项'}</p>
-                    <p><strong>影响：</strong>相关用户的信用分将受到影响</p>
-                </div>
-                <div style="background: linear-gradient(135deg, #fef9e7, #fcf3cf); padding: 12px; border-radius: 6px; display: flex; align-items: center; gap: 8px; color: #7d6608;">
-                    <i class="fas fa-exclamation-triangle"></i>
-                    此操作不可撤销，确定要继续吗？
-                </div>
-            </div>
-        `;
-        
-        const confirmed = await adminConfirm(confirmMessage, '强制取消确认');
-        if (!confirmed) {
-            return;
-        }
-        
-        const submitBtn = document.getElementById('submitForceCancelBtn');
-        const originalText = submitBtn.innerHTML;
-        
-        try {
-            submitBtn.disabled = true;
-            submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 处理中...';
-            
-            const response = await fetch('/api/admin/force_cancel_task', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/x-www-form-urlencoded',
-                },
-                body: new URLSearchParams({
-                    'task_id': currentCancelTaskId,
-                    'reason': reason,
-                    'refund_type': refundType
-                })
+            visibleRows.forEach(row => {
+                tbody.appendChild(row);
+                // 同时移动对应的详情行
+                const taskId = row.getAttribute('data-task-id');
+                const detailsRow = document.querySelector(`.task-details-row[data-task-id="${taskId}"]`);
+                if (detailsRow) {
+                    tbody.appendChild(detailsRow);
+                }
             });
-            
-            const result = await response.json();
-            
-            if (result.success) {
-                showAdminMessage(result.message, 'success');
-                closeModal('forceCancelModal');
-                
-                // 刷新页面或更新任务行
-                setTimeout(() => {
-                    const taskRow = document.querySelector(`.task-row[data-task-id="${currentCancelTaskId}"]`);
-                    if (taskRow) {
-                        // 更新状态
-                        const statusCell = taskRow.querySelector('td:nth-child(6)');
-                        if (statusCell) {
-                            statusCell.innerHTML = '<span class="task-status status-cancelled">已取消</span>';
-                        }
-                        
-                        // 更新data-status属性
-                        taskRow.setAttribute('data-status', 'cancelled');
-                        
-                        // 移除取消按钮
-                        const actionsCell = taskRow.querySelector('td:nth-child(8)');
-                        if (actionsCell) {
-                            actionsCell.querySelector('.cancel-task-btn')?.remove();
-                        }
-                    }
-                }, 500);
-            } else {
-                showAdminMessage('操作失败：' + result.message, 'error');
-            }
-        } catch (error) {
-            console.error('强制取消任务失败:', error);
-            showAdminMessage('操作失败，请稍后重试', 'error');
-        } finally {
-            submitBtn.disabled = false;
-            submitBtn.innerHTML = originalText;
         }
     }
+    
+    // ESC键关闭所有展开的详情
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') {
+            document.querySelectorAll('.task-details-row').forEach(row => {
+                if (row.style.display !== 'none') {
+                    row.style.display = 'none';
+                    const taskId = row.getAttribute('data-task-id');
+                    const btn = document.querySelector(`.toggle-details-btn[data-task-id="${taskId}"]`);
+                    if (btn) {
+                        btn.querySelector('i').className = 'fas fa-chevron-down';
+                        btn.innerHTML = '<i class="fas fa-chevron-down"></i> 详情';
+                    }
+                }
+            });
+        }
+    });
 </script>
 {% endblock %}
